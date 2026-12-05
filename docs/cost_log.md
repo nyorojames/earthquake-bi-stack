@@ -1,15 +1,30 @@
 # Cost log
 
-Athena bills per byte scanned, with a minimum of 10 MB per query. Check the
-current price per TB for eu-north-1 on the AWS Athena pricing page and use it
-for the cost column: cost = data scanned in TB x price per TB.
+## How Athena cost is calculated
 
-Run time and data scanned are shown under the query result in the Athena
-console (and in the workgroup's query history).
+The Athena console does not show a cost. It shows **Data scanned**, and the
+cost is calculated from that:
 
-| Date | Query | Run time | Data scanned | Cost (USD) | Notes |
-|------|-------|----------|--------------|------------|-------|
-|      |       |          |              |            |       |
+- Price in eu-north-1 (Stockholm): **USD 5.00 per TB scanned**
+  (AWS Price List API, effective 2026-11-01).
+- Minimum **10 MB billed per query**, so any query scanning less is billed as 10 MB.
+- Free: DDL (CREATE TABLE etc.) and failed queries.
+
+cost = max(data scanned, 10 MB) / 1,000,000 MB per TB x USD 5.00
+
+So every query on this dataset costs at most about **USD 0.00005** (10 MB x $5/TB),
+because the whole curated table is about 150 KB of Parquet.
+
+Where to find the numbers: under the query result in the Athena console
+("Run time" and "Data scanned"), or in the workgroup's Recent queries tab.
+
+## Queries
+
+| Date | Query | Run time | Data scanned | Billed as | Cost (USD) | Notes |
+|------|-------|----------|--------------|-----------|------------|-------|
+| 2026-12-05 | CREATE EXTERNAL TABLE usgs_events | | | | 0 | DDL is free |
+| 2026-12-05 | Check 1: total events, date and magnitude range | 838 ms | 150.69 KB | 10 MB | 0.00005 | 9,580 events, 2000-01-01 to 2026-12-04, max M7.8 |
+|      |       |          |              |           |            |       |
 
 ## Other costs
 
