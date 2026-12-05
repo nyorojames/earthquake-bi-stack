@@ -66,6 +66,15 @@ Never modify `raw/`. Transforms must be re-runnable from raw.
 6. Demo video (8-10 min, own voice), then delete AWS resources
 7. Commit regularly. Commit history across the semester is graded.
 
+## AWS config (already created)
+- Region: eu-north-1
+- S3 bucket: earthquakes-bi-james (private, public access blocked; prefixes raw/, curated/, athena-results/)
+- Athena workgroup: quakes-wg (1 GB per-query scan limit, results in athena-results/)
+- Glue/Athena database: quakes
+- Credentials: IAM user quakes-dev, configured locally via `aws configure`. Never commit keys.
+- Read config from environment variables: AWS_REGION, S3_BUCKET, ATHENA_WORKGROUP, ATHENA_DATABASE.
+  Commit a `.env.example` with placeholders, and keep the real `.env` in .gitignore.
+
 ## Rules for this repo
 
 - NEVER commit AWS credentials, keys or .env files. Use `aws configure` or SSO. Keep a `.gitignore` for `.env`, `*.pem`, `__pycache__`, `data/`.
