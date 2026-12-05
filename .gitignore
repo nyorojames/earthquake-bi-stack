@@ -1,0 +1,13 @@
+# Secrets: never commit
+.env
+*.pem
+.aws/
+
+# Local data (raw downloads live in S3, not git)
+data/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
