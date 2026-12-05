@@ -27,3 +27,14 @@ FROM quakes.usgs_events
 WHERE year = 2023 AND month = 2
 ORDER BY magnitude DESC
 LIMIT 10;
+
+-- 5. Magnitude placeholders (magnitude 0, no type) should be gone: expect no rows.
+--    Events with a null magnitude should number about 122.
+SELECT magnitude_type, COUNT(*) AS n
+FROM quakes.usgs_events
+WHERE magnitude <= 0
+GROUP BY magnitude_type;
+
+SELECT COUNT(*) AS events_without_magnitude
+FROM quakes.usgs_events
+WHERE magnitude IS NULL;

@@ -92,6 +92,12 @@ def transform(csv_text: str, year: int, month: int) -> pd.DataFrame:
     # Keep earthquakes only (USGS also lists quarry blasts and explosions).
     df = df[raw["type"] == "earthquake"]
 
+    # A magnitude of exactly 0 with no magnitude type is a USGS placeholder for
+    # "not measured" (122 events, all 2003-2008). Keep the event, but store the
+    # magnitude as null so it does not pull down averages.
+    placeholder = (df["magnitude"] == 0) & df["magnitude_type"].isna()
+    df.loc[placeholder, "magnitude"] = None
+
     # An event without an id, time or location cannot be used: drop it.
     # Missing magnitude or depth is kept as null.
     df = df.dropna(subset=["event_id", "event_time_utc", "latitude", "longitude"])
