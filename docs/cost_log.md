@@ -24,6 +24,7 @@ Where to find the numbers: under the query result in the Athena console
 |------|-------|----------|--------------|-----------|------------|-------|
 | 2026-12-05 | CREATE EXTERNAL TABLE usgs_events | | | | 0 | DDL is free |
 | 2026-12-05 | Check 1: total events, date and magnitude range | 838 ms | 150.69 KB | 10 MB | 0.00005 | 9,580 events, 2000-01-01 to 2026-12-04, max M7.8 |
+| 2026-12-05 | Check 2: duplicate event ids | 868 ms | 89.43 KB | 10 MB | 0.00005 | 0 rows (no duplicates). Scans less than check 1 because Parquet reads only the event_id column |
 |      |       |          |              |           |            |       |
 
 ## Other costs
