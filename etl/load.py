@@ -45,7 +45,10 @@ def md5_of(path: Path) -> str:
 
 
 def latest_in_s3(s3, bucket: str) -> dict:
-    """Return {filename: (ingest_date, etag)} for the newest copy of each month already in S3."""
+    """Return {filename: (ingest_date, etag, key)} for the newest copy of each month in raw/usgs/.
+
+    Also used by transform.py to find which raw file to read for each month.
+    """
     latest = {}
     paginator = s3.get_paginator("list_objects_v2")
     for page in paginator.paginate(Bucket=bucket, Prefix=RAW_PREFIX):
@@ -56,7 +59,7 @@ def latest_in_s3(s3, bucket: str) -> dict:
             ingest_date, filename = match.groups()
             etag = obj["ETag"].strip('"')
             if filename not in latest or ingest_date > latest[filename][0]:
-                latest[filename] = (ingest_date, etag)
+                latest[filename] = (ingest_date, etag, obj["Key"])
     return latest
 
 
