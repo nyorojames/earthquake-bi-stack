@@ -7,7 +7,8 @@ Usage:
 
 Reads (never modifies):
     USGS: s3://<S3_BUCKET>/raw/usgs/ingest_date=<newest>/events_YYYY-MM.csv
-    AFAD: s3://<S3_BUCKET>/raw/afad/ingest_date=<every one>/events_YYYY-MM.json
+    AFAD: s3://<S3_BUCKET>/raw/afad/ingest_date=<every one>/events_YYYY-MM.json  (API)
+          s3://<S3_BUCKET>/raw/afad/ingest_date=<every one>/export_*.csv         (website export)
 Writes (overwrites):
     s3://<S3_BUCKET>/curated/<source>_events/year=YYYY/month=MM/part-0.parquet
 
@@ -26,8 +27,10 @@ Design choices:
 - Re-runnable from raw: raw/ is the source of truth. If the transform has a
   bug or fails halfway, fix it and run it again, and curated/ is rebuilt.
 - USGS gives a month's full history in every download, so only the newest
-  download is read. AFAD's API only keeps about 10 days, so every download of
-  a month is read and combined; where downloads overlap, the newest wins.
+  download is read. AFAD comes in pieces (10-year website exports plus
+  10-day API downloads), so every AFAD file is read, they are combined, and
+  where they overlap the newest download wins. The result is then split
+  into months.
 """
 
 import argparse
@@ -44,7 +47,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 from dotenv import load_dotenv
 
-from load import all_in_s3, latest_in_s3
+from load import latest_in_s3, raw_objects
 
 SCHEMA = pa.schema([
     ("event_id", pa.string()),
@@ -128,37 +131,43 @@ def transform_usgs(csv_text: str, year: int, month: int) -> pd.DataFrame:
 
 
 def afad_region(raw: pd.DataFrame) -> pd.Series:
-    """Province for events in Türkiye, country for events abroad, sea name for events at sea.
+    """Region for AFAD API events: province in Türkiye, country abroad, sea name at sea.
 
     AFAD's `province` is always the nearest Turkish province, even for events
-    in Syria or Georgia, so for those the country is the better label. Sea
+    in Syria or Georgia, so for those the country is the better label. Open-sea
     events have no country; their `location` is the sea, e.g. "Ege Denizi".
     """
     region = raw["country"].where(raw["country"] != "Türkiye", raw["province"])
     return region.fillna(raw["location"]).fillna("Unknown")
 
 
-def transform_afad(json_texts: list, year: int, month: int) -> pd.DataFrame:
-    """Combine every download of one month of AFAD JSON into the unified schema.
+def afad_region_from_location(location: pd.Series) -> pd.Series:
+    """Region for AFAD website exports, which only have the location text.
 
-    `json_texts` must be ordered oldest download first: where downloads
-    overlap, the newest copy of an event wins.
+    The last name in brackets is the (nearest) province, as in AFAD's own
+    province field (checked: same result for 99.9% of the API's events):
+      "Doğanşehir (Malatya)"                                      -> Malatya
+      "Ege Denizi - [14.79 km] Bodrum (Muğla)"                    -> Muğla
+      "Ege Denizi, Sisam Adası (Samos) - [33.78 km] Söke (Aydın)" -> Aydın
+    Open-sea events have no brackets and keep the sea's name:
+      "Marmara Denizi"                                            -> Marmara Denizi
+    The exports were made with the website's "Türkiye" filter, so they have
+    no events abroad (the API's events abroad use afad_region instead).
     """
-    frames = []
-    for download_number, text in enumerate(json_texts):
-        events = json.loads(text) if text.strip() else []
-        if events:
-            frame = pd.DataFrame(events)
-            frame["version"] = download_number
-            frames.append(frame)
-    if not frames:
-        return pd.DataFrame(columns=SCHEMA.names)
-    raw = pd.concat(frames, ignore_index=True)
+    last_bracket = location.str.extract(r"\(([^()]+)\)\s*$")[0]
+    sea = location.str.split(" - ", n=1).str[0].str.strip()
+    return last_bracket.fillna(sea).fillna("Unknown")
 
-    df = pd.DataFrame({
+
+def parse_afad_api(text: str) -> pd.DataFrame:
+    """One AFAD API download (JSON) -> unified columns."""
+    events = json.loads(text) if text.strip() else []
+    raw = pd.DataFrame(events, columns=["eventID", "date", "latitude", "longitude", "depth",
+                                        "magnitude", "type", "location", "country", "province"])
+    return pd.DataFrame({
         "event_id": raw["eventID"].astype(str),
         "source": "AFAD",
-        # AFAD's API gives UTC without a zone label (checked against USGS: no offset).
+        # The API gives UTC without a zone label (checked against USGS: no offset).
         "event_time_utc": pd.to_datetime(raw["date"], utc=True, errors="coerce"),
         "latitude": pd.to_numeric(raw["latitude"], errors="coerce"),
         "longitude": pd.to_numeric(raw["longitude"], errors="coerce"),
@@ -167,9 +176,54 @@ def transform_afad(json_texts: list, year: int, month: int) -> pd.DataFrame:
         "magnitude_type": raw["type"].str.lower(),
         "place": raw["location"],
         "region": afad_region(raw),
-        "version": raw["version"],
     })
-    return clean_month(df, year, month)
+
+
+def parse_afad_export(text: str) -> pd.DataFrame:
+    """One AFAD website export (CSV) -> unified columns.
+
+    Note the export's column order: Longitude comes before Latitude.
+    """
+    raw = pd.read_csv(io.StringIO(text), dtype=str)
+    return pd.DataFrame({
+        "event_id": raw["EventID"],
+        "source": "AFAD",
+        # Exported with the website's UTC switch on (checked against USGS: no
+        # offset in any of the files). Format is day/month/year.
+        "event_time_utc": pd.to_datetime(raw["Date"], format="%d/%m/%Y %H:%M:%S",
+                                         errors="coerce").dt.tz_localize("UTC"),
+        "latitude": pd.to_numeric(raw["Latitude"], errors="coerce"),
+        "longitude": pd.to_numeric(raw["Longitude"], errors="coerce"),
+        "depth_km": pd.to_numeric(raw["Depth"], errors="coerce"),
+        "magnitude": pd.to_numeric(raw["Magnitude"], errors="coerce"),
+        "magnitude_type": raw["Type"].str.lower(),  # exports mix "ML" and "Ml"
+        "place": raw["Location"],
+        "region": afad_region_from_location(raw["Location"]),
+    })
+
+
+def transform_afad(downloads: list) -> dict:
+    """Combine all AFAD downloads into {(year, month): DataFrame in the unified schema}.
+
+    `downloads` is a list of (filename, text), oldest download first: where
+    downloads overlap, the newest copy of an event wins.
+    """
+    frames = []
+    for number, (filename, text) in enumerate(downloads):
+        df = parse_afad_export(text) if filename.startswith("export_") else parse_afad_api(text)
+        frames.append(df.assign(version=number))
+    if not frames:
+        return {}
+    df = pd.concat(frames, ignore_index=True)
+
+    # Magnitude exactly 0.0 is a placeholder (151 events in 2000-2019, and none
+    # at all at 0.1-0.3), as in USGS. Keep the events, store magnitude as null.
+    df.loc[df["magnitude"] == 0, "magnitude"] = None
+
+    df = df.dropna(subset=["event_time_utc"])
+    t = df["event_time_utc"]
+    return {(int(y), int(m)): clean_month(group, int(y), int(m))
+            for (y, m), group in df.groupby([t.dt.year, t.dt.month])}
 
 
 def to_parquet_bytes(df: pd.DataFrame) -> bytes:
@@ -200,42 +254,54 @@ def main() -> int:
         return 1
 
     s3 = boto3.client("s3", region_name=region)
-    # {events_YYYY-MM.csv/json: [raw keys to read]}
-    if args.source == "usgs":
-        raw_files = {name: [v[2]] for name, v in latest_in_s3(s3, bucket, "usgs").items()}
-    else:
-        raw_files = all_in_s3(s3, bucket, "afad")
-    if not raw_files:
-        log.error("No raw files in s3://%s/raw/%s/. Run etl/load.py first.", bucket, args.source)
-        return 1
     curated_prefix = f"curated/{args.source}_events/"
-
     stats = {"months": 0, "empty_months": 0, "events": 0, "failed": 0}
-    for filename in sorted(raw_files):
-        year, month = int(filename[7:11]), int(filename[12:14])  # events_YYYY-MM.csv
-        if not (args.start <= (year, month) <= args.end):
-            continue
+
+    def write_month(year: int, month: int, df: pd.DataFrame) -> None:
         out_key = f"{curated_prefix}year={year}/month={month:02d}/part-0.parquet"
-        try:
-            bodies = [s3.get_object(Bucket=bucket, Key=k)["Body"].read().decode("utf-8")
-                      for k in raw_files[filename]]
-            if args.source == "usgs":
-                df = transform_usgs(bodies[0], year, month)
-            else:
-                df = transform_afad(bodies, year, month)
-            if df.empty:
-                # No events: make sure no old file is left behind for this month.
-                s3.delete_object(Bucket=bucket, Key=out_key)
-                stats["empty_months"] += 1
-                log.info("%d-%02d: 0 events, no partition", year, month)
+        if df.empty:
+            # No events: make sure no old file is left behind for this month.
+            s3.delete_object(Bucket=bucket, Key=out_key)
+            stats["empty_months"] += 1
+            log.info("%d-%02d: 0 events, no partition", year, month)
+            return
+        s3.put_object(Bucket=bucket, Key=out_key, Body=to_parquet_bytes(df))
+        stats["months"] += 1
+        stats["events"] += len(df)
+        log.info("%d-%02d: %d events -> s3://%s/%s", year, month, len(df), bucket, out_key)
+
+    def read(key: str) -> str:
+        return s3.get_object(Bucket=bucket, Key=key)["Body"].read().decode("utf-8-sig")  # -sig: drop a BOM
+
+    if args.source == "usgs":
+        raw_files = latest_in_s3(s3, bucket, "usgs")  # {events_YYYY-MM.csv: (ingest_date, etag, key)}
+        if not raw_files:
+            log.error("No raw files in s3://%s/raw/usgs/. Run etl/load.py first.", bucket)
+            return 1
+        for filename in sorted(raw_files):
+            year, month = int(filename[7:11]), int(filename[12:14])  # events_YYYY-MM.csv
+            if not (args.start <= (year, month) <= args.end):
                 continue
-            s3.put_object(Bucket=bucket, Key=out_key, Body=to_parquet_bytes(df))
-            stats["months"] += 1
-            stats["events"] += len(df)
-            log.info("%d-%02d: %d events -> s3://%s/%s", year, month, len(df), bucket, out_key)
-        except Exception as exc:  # one bad month should not stop the run
-            log.error("%d-%02d: FAILED: %s", year, month, exc)
-            stats["failed"] += 1
+            try:
+                write_month(year, month, transform_usgs(read(raw_files[filename][2]), year, month))
+            except Exception as exc:  # one bad month should not stop the run
+                log.error("%d-%02d: FAILED: %s", year, month, exc)
+                stats["failed"] += 1
+    else:
+        objects = sorted(raw_objects(s3, bucket, "afad"), key=lambda o: (o["ingest_date"], o["filename"]))
+        if not objects:
+            log.error("No raw files in s3://%s/raw/afad/. Run etl/load.py --source afad first.", bucket)
+            return 1
+        log.info("Reading %d AFAD raw files", len(objects))
+        months = transform_afad([(o["filename"], read(o["key"])) for o in objects])
+        for (year, month), df in sorted(months.items()):
+            if not (args.start <= (year, month) <= args.end):
+                continue
+            try:
+                write_month(year, month, df)
+            except Exception as exc:
+                log.error("%d-%02d: FAILED: %s", year, month, exc)
+                stats["failed"] += 1
 
     log.info("Done: %s", stats)
     return 1 if stats["failed"] else 0

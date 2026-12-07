@@ -20,9 +20,10 @@ What we found when checking the API (December 2026):
   offset, so no conversion from Turkish local time is needed.
 
 Because the API only keeps about 10 days, each run is saved in its own
-ingest_date= folder and nothing is overwritten. Running this every few days
-builds up a growing history. transform.py combines all the downloads and
-removes the overlap between them.
+ingest_date= folder and nothing is overwritten. The history (2000 onwards)
+comes from website exports instead (see import_afad_export.py); this script
+keeps the most recent days up to date. transform.py combines all of them and
+removes the overlap.
 """
 
 import argparse

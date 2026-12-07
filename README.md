@@ -18,6 +18,7 @@ with Athena, and shows them in a Power BI dashboard.
 |------|--------|--------------|
 | Extract | `etl/extract.py` | USGS, monthly CSV downloads, 2000 to now |
 | Extract | `etl/extract_afad.py` | AFAD public API (about the last 10 days), JSON |
+| Extract | `etl/import_afad_export.py` | AFAD history: CSV exports from the website, 2000 to now |
 | Load | `etl/load.py [--source afad]` | Uploads raw files to `s3://<bucket>/raw/` |
 | Transform | `etl/transform.py [--source afad]` | Raw → partitioned Parquet in `curated/` |
 | Query | `sql/*.sql` | Athena tables and views, run in order |

@@ -8,6 +8,12 @@
 -- great_circle_distance(lat1, lon1, lat2, lon2) returns the distance in km
 -- along the Earth's surface.
 --
+-- Performance: the join also requires the same UTC day. Without an equality
+-- in the join, Athena would compare every USGS event with every AFAD event
+-- (about 10,000 x 430,000 = 4 billion pairs). With it, events are paired up
+-- day by day. Trade-off: two records on opposite sides of midnight (within
+-- 60 s of 00:00) are not matched, about 0.1% of pairs.
+--
 -- Magnitudes often differ because the agencies use different magnitude
 -- scales (e.g. USGS mb vs AFAD ML), which is why both types are shown.
 
@@ -31,7 +37,8 @@ WITH pairs AS (
     great_circle_distance(u.latitude, u.longitude, a.latitude, a.longitude)  AS km_apart
   FROM quakes.usgs_events u
   JOIN quakes.afad_events a
-    ON a.event_time_utc BETWEEN u.event_time_utc - INTERVAL '60' SECOND
+    ON CAST(a.event_time_utc AS date) = CAST(u.event_time_utc AS date)
+   AND a.event_time_utc BETWEEN u.event_time_utc - INTERVAL '60' SECOND
                             AND u.event_time_utc + INTERVAL '60' SECOND
 ),
 ranked AS (

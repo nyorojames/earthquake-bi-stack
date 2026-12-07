@@ -8,7 +8,8 @@ Usage:
 
 S3 layout:
     s3://<S3_BUCKET>/raw/usgs/ingest_date=YYYY-MM-DD/events_YYYY-MM.csv
-    s3://<S3_BUCKET>/raw/afad/ingest_date=YYYY-MM-DD/events_YYYY-MM.json
+    s3://<S3_BUCKET>/raw/afad/ingest_date=YYYY-MM-DD/events_YYYY-MM.json            (API)
+    s3://<S3_BUCKET>/raw/afad/ingest_date=YYYY-MM-DD/export_<first>_<last>.csv      (website export)
 
 Configuration comes from environment variables (or a local .env file):
     AWS_REGION, S3_BUCKET
@@ -21,10 +22,11 @@ Design choices:
   content changed are uploaded (MD5 checksum compared with the newest copy in
   S3), into a folder named after today's date. transform.py reads the newest
   copy of each month.
-- AFAD: the API only keeps about 10 days, so every download is a partial
-  snapshot and all of them are kept. Local files already sit in their
-  ingest_date= folder and are uploaded to the same path. A file already in S3
-  is never overwritten. transform.py combines all snapshots of a month.
+- AFAD: the API only keeps about 10 days and the website exports are
+  10-year pieces, so every file is a partial snapshot and all of them are
+  kept. Local files already sit in their ingest_date= folder (made by
+  extract_afad.py or import_afad_export.py) and are uploaded to the same
+  path. A file already in S3 is never overwritten. transform.py combines them.
 """
 
 import argparse
@@ -34,13 +36,16 @@ import logging
 import os
 import re
 import sys
-from collections import defaultdict
 from pathlib import Path
 
 import boto3
 from dotenv import load_dotenv
 
-KEY_PATTERN = re.compile(r"^raw/(usgs|afad)/ingest_date=(\d{4}-\d{2}-\d{2})/(events_\d{4}-\d{2}\.(?:csv|json))$")
+KEY_PATTERN = re.compile(
+    r"^raw/(usgs|afad)/ingest_date=(\d{4}-\d{2}-\d{2})/"
+    r"(events_\d{4}-\d{2}\.(?:csv|json)|export_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.csv)$"
+)
+AFAD_LOCAL_PATTERNS = ["ingest_date=*/events_*.json", "ingest_date=*/export_*.csv"]
 
 log = logging.getLogger("load")
 
@@ -61,7 +66,7 @@ def raw_objects(s3, bucket: str, source: str) -> list:
                     "key": obj["Key"],
                     "ingest_date": match.group(2),
                     "filename": match.group(3),
-                    "etag": obj["ETag"].strip('"'),  # equals the MD5 for simple uploads
+                    "etag": obj["ETag"].strip('"'),  # equals the MD5 for one-piece uploads
                 })
     return found
 
@@ -74,14 +79,6 @@ def latest_in_s3(s3, bucket: str, source: str = "usgs") -> dict:
         if name not in latest or obj["ingest_date"] > latest[name][0]:
             latest[name] = (obj["ingest_date"], obj["etag"], obj["key"])
     return latest
-
-
-def all_in_s3(s3, bucket: str, source: str = "afad") -> dict:
-    """{filename: [keys, oldest ingest_date first]} for every copy of each month. Used for AFAD."""
-    by_month = defaultdict(list)
-    for obj in sorted(raw_objects(s3, bucket, source), key=lambda o: o["ingest_date"]):
-        by_month[obj["filename"]].append(obj["key"])
-    return dict(by_month)
 
 
 def plan_usgs(s3, bucket: str, src: Path) -> list:
@@ -97,18 +94,22 @@ def plan_usgs(s3, bucket: str, src: Path) -> list:
     return todo
 
 
+def afad_local_files(src: Path) -> list:
+    return sorted(p for pattern in AFAD_LOCAL_PATTERNS for p in src.glob(pattern))
+
+
 def plan_afad(s3, bucket: str, src: Path) -> list:
     """(local path, key) pairs to upload: snapshot files not yet in S3."""
     existing = {o["key"]: o["etag"] for o in raw_objects(s3, bucket, "afad")}
     todo = []
-    for path in sorted(src.glob("ingest_date=*/events_*.json")):
+    for path in afad_local_files(src):
         key = f"raw/afad/{path.parent.name}/{path.name}"
         if key not in existing:
             todo.append((path, key))
         elif existing[key] != md5_of(path):
             # Same day, different content (extract_afad.py was run twice that day).
             log.warning("%s is already in S3 with different content. raw/ is never "
-                        "overwritten, so it is skipped. Run the extract again tomorrow.", key)
+                        "overwritten, so it is skipped. Run it again on another day.", key)
     return todo
 
 
@@ -129,22 +130,24 @@ def main() -> int:
         log.error("Set S3_BUCKET and AWS_REGION (see .env.example)")
         return 1
 
-    pattern = "events_*.csv" if args.source == "usgs" else "ingest_date=*/events_*.json"
-    local_files = list(src.glob(pattern))
+    local_files = list(src.glob("events_*.csv")) if args.source == "usgs" else afad_local_files(src)
     if not local_files:
-        script = "extract.py" if args.source == "usgs" else "extract_afad.py"
-        log.error("No %s files in %s. Run etl/%s first.", pattern, src, script)
+        script = "extract.py" if args.source == "usgs" else "extract_afad.py or import_afad_export.py"
+        log.error("No raw files in %s. Run etl/%s first.", src, script)
         return 1
 
     s3 = boto3.client("s3", region_name=region)
     todo = plan_usgs(s3, bucket, src) if args.source == "usgs" else plan_afad(s3, bucket, src)
 
-    content_type = "text/csv" if args.source == "usgs" else "application/json"
     for path, key in todo:
+        content_type = "application/json" if path.suffix == ".json" else "text/csv"
         if args.dry_run:
             log.info("would upload %s -> s3://%s/%s", path, bucket, key)
         else:
-            s3.upload_file(str(path), bucket, key, ExtraArgs={"ContentType": content_type})
+            # One-piece upload (not upload_file, which splits files over 8 MB into
+            # parts): only then is the S3 ETag the file's MD5, which the
+            # "unchanged" check relies on. Our files are at most a few tens of MB.
+            s3.put_object(Bucket=bucket, Key=key, Body=path.read_bytes(), ContentType=content_type)
             log.info("uploaded %s -> s3://%s/%s", path, bucket, key)
 
     stats = {"uploaded": len(todo), "unchanged": len(local_files) - len(todo)}
