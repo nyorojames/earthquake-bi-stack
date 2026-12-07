@@ -1,25 +1,30 @@
-"""Load step: upload the raw USGS CSVs from data/raw/usgs/ to S3.
+"""Load step: upload the raw files from data/raw/ to S3.
 
 Usage:
-    python etl/load.py --dry-run   # show what would be uploaded, touch nothing
-    python etl/load.py             # upload
+    python etl/load.py --dry-run                # USGS: show what would be uploaded
+    python etl/load.py                          # USGS: upload
+    python etl/load.py --source afad --dry-run  # AFAD: show what would be uploaded
+    python etl/load.py --source afad            # AFAD: upload
 
 S3 layout:
     s3://<S3_BUCKET>/raw/usgs/ingest_date=YYYY-MM-DD/events_YYYY-MM.csv
+    s3://<S3_BUCKET>/raw/afad/ingest_date=YYYY-MM-DD/events_YYYY-MM.json
 
 Configuration comes from environment variables (or a local .env file):
     AWS_REGION, S3_BUCKET
 AWS credentials come from `aws configure` (never from this repo).
 
 Design choices:
-- raw/ is append-only. Files are never changed or deleted there. A new
-  download of a month goes into a new ingest_date= folder, so S3 keeps the
-  history of what the API returned and when. The transform step reads the
-  newest ingest_date for each month.
-- No duplicate uploads. Before uploading, the script lists what is already in
-  raw/usgs/. If the newest copy of a month has the same content (same MD5
-  checksum) as the local file, the month is skipped. So re-running is cheap,
-  and only new or changed months (usually just the current one) are uploaded.
+- raw/ is append-only. Files are never changed or deleted there, so S3 keeps
+  the history of what each API returned and when.
+- USGS: every download contains a month's full history, so only months whose
+  content changed are uploaded (MD5 checksum compared with the newest copy in
+  S3), into a folder named after today's date. transform.py reads the newest
+  copy of each month.
+- AFAD: the API only keeps about 10 days, so every download is a partial
+  snapshot and all of them are kept. Local files already sit in their
+  ingest_date= folder and are uploaded to the same path. A file already in S3
+  is never overwritten. transform.py combines all snapshots of a month.
 """
 
 import argparse
@@ -29,13 +34,13 @@ import logging
 import os
 import re
 import sys
+from collections import defaultdict
 from pathlib import Path
 
 import boto3
 from dotenv import load_dotenv
 
-RAW_PREFIX = "raw/usgs/"
-KEY_PATTERN = re.compile(r"^raw/usgs/ingest_date=(\d{4}-\d{2}-\d{2})/(events_\d{4}-\d{2}\.csv)$")
+KEY_PATTERN = re.compile(r"^raw/(usgs|afad)/ingest_date=(\d{4}-\d{2}-\d{2})/(events_\d{4}-\d{2}\.(?:csv|json))$")
 
 log = logging.getLogger("load")
 
@@ -44,30 +49,76 @@ def md5_of(path: Path) -> str:
     return hashlib.md5(path.read_bytes()).hexdigest()
 
 
-def latest_in_s3(s3, bucket: str) -> dict:
-    """Return {filename: (ingest_date, etag, key)} for the newest copy of each month in raw/usgs/.
-
-    Also used by transform.py to find which raw file to read for each month.
-    """
-    latest = {}
+def raw_objects(s3, bucket: str, source: str) -> list:
+    """List raw files of one source in S3 as dicts with key, ingest_date, filename, etag."""
+    found = []
     paginator = s3.get_paginator("list_objects_v2")
-    for page in paginator.paginate(Bucket=bucket, Prefix=RAW_PREFIX):
+    for page in paginator.paginate(Bucket=bucket, Prefix=f"raw/{source}/"):
         for obj in page.get("Contents", []):
             match = KEY_PATTERN.match(obj["Key"])
-            if not match:
-                continue
-            ingest_date, filename = match.groups()
-            etag = obj["ETag"].strip('"')
-            if filename not in latest or ingest_date > latest[filename][0]:
-                latest[filename] = (ingest_date, etag, obj["Key"])
+            if match and match.group(1) == source:
+                found.append({
+                    "key": obj["Key"],
+                    "ingest_date": match.group(2),
+                    "filename": match.group(3),
+                    "etag": obj["ETag"].strip('"'),  # equals the MD5 for simple uploads
+                })
+    return found
+
+
+def latest_in_s3(s3, bucket: str, source: str = "usgs") -> dict:
+    """{filename: (ingest_date, etag, key)} for the newest copy of each month. Used for USGS."""
+    latest = {}
+    for obj in raw_objects(s3, bucket, source):
+        name = obj["filename"]
+        if name not in latest or obj["ingest_date"] > latest[name][0]:
+            latest[name] = (obj["ingest_date"], obj["etag"], obj["key"])
     return latest
 
 
+def all_in_s3(s3, bucket: str, source: str = "afad") -> dict:
+    """{filename: [keys, oldest ingest_date first]} for every copy of each month. Used for AFAD."""
+    by_month = defaultdict(list)
+    for obj in sorted(raw_objects(s3, bucket, source), key=lambda o: o["ingest_date"]):
+        by_month[obj["filename"]].append(obj["key"])
+    return dict(by_month)
+
+
+def plan_usgs(s3, bucket: str, src: Path) -> list:
+    """(local path, key) pairs to upload: months whose newest S3 copy differs from the local file."""
+    already = latest_in_s3(s3, bucket, "usgs")
+    ingest_date = dt.date.today().isoformat()
+    todo = []
+    for path in sorted(src.glob("events_*.csv")):
+        previous = already.get(path.name)
+        if previous and previous[1] == md5_of(path):
+            continue
+        todo.append((path, f"raw/usgs/ingest_date={ingest_date}/{path.name}"))
+    return todo
+
+
+def plan_afad(s3, bucket: str, src: Path) -> list:
+    """(local path, key) pairs to upload: snapshot files not yet in S3."""
+    existing = {o["key"]: o["etag"] for o in raw_objects(s3, bucket, "afad")}
+    todo = []
+    for path in sorted(src.glob("ingest_date=*/events_*.json")):
+        key = f"raw/afad/{path.parent.name}/{path.name}"
+        if key not in existing:
+            todo.append((path, key))
+        elif existing[key] != md5_of(path):
+            # Same day, different content (extract_afad.py was run twice that day).
+            log.warning("%s is already in S3 with different content. raw/ is never "
+                        "overwritten, so it is skipped. Run the extract again tomorrow.", key)
+    return todo
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Upload raw USGS CSVs to S3.")
-    parser.add_argument("--src", type=Path, default=Path("data/raw/usgs"), help="local folder with events_YYYY-MM.csv")
+    parser = argparse.ArgumentParser(description="Upload raw earthquake files to S3.")
+    parser.add_argument("--source", choices=["usgs", "afad"], default="usgs")
+    parser.add_argument("--src", type=Path, help="local folder (default: data/raw/<source>)")
     parser.add_argument("--dry-run", action="store_true", help="only print what would be uploaded")
     args = parser.parse_args()
+    src = args.src or Path("data/raw") / args.source
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     load_dotenv()  # reads .env in the current folder, if there is one
@@ -78,31 +129,25 @@ def main() -> int:
         log.error("Set S3_BUCKET and AWS_REGION (see .env.example)")
         return 1
 
-    files = sorted(args.src.glob("events_*.csv"))
-    if not files:
-        log.error("No events_*.csv files in %s. Run etl/extract.py first.", args.src)
+    pattern = "events_*.csv" if args.source == "usgs" else "ingest_date=*/events_*.json"
+    local_files = list(src.glob(pattern))
+    if not local_files:
+        script = "extract.py" if args.source == "usgs" else "extract_afad.py"
+        log.error("No %s files in %s. Run etl/%s first.", pattern, src, script)
         return 1
 
     s3 = boto3.client("s3", region_name=region)
-    already = latest_in_s3(s3, bucket)
-    ingest_date = dt.date.today().isoformat()
+    todo = plan_usgs(s3, bucket, src) if args.source == "usgs" else plan_afad(s3, bucket, src)
 
-    stats = {"uploaded": 0, "unchanged": 0}
-    for path in files:
-        # S3's ETag equals the file's MD5 for simple uploads with default encryption.
-        previous = already.get(path.name)
-        if previous and previous[1] == md5_of(path):
-            stats["unchanged"] += 1
-            continue
-
-        key = f"{RAW_PREFIX}ingest_date={ingest_date}/{path.name}"
+    content_type = "text/csv" if args.source == "usgs" else "application/json"
+    for path, key in todo:
         if args.dry_run:
             log.info("would upload %s -> s3://%s/%s", path, bucket, key)
         else:
-            s3.upload_file(str(path), bucket, key, ExtraArgs={"ContentType": "text/csv"})
+            s3.upload_file(str(path), bucket, key, ExtraArgs={"ContentType": content_type})
             log.info("uploaded %s -> s3://%s/%s", path, bucket, key)
-        stats["uploaded"] += 1
 
+    stats = {"uploaded": len(todo), "unchanged": len(local_files) - len(todo)}
     if args.dry_run:
         log.info("Dry run, nothing uploaded. Would upload %d, unchanged %d", stats["uploaded"], stats["unchanged"])
     else:

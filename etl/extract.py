@@ -65,7 +65,7 @@ def get_with_retry(url: str, params: dict) -> requests.Response:
             else:
                 # 400 and other client errors will not fix themselves: fail now.
                 raise RuntimeError(
-                    f"USGS rejected the request (HTTP {resp.status_code}): {resp.text[:300]}"
+                    f"API rejected the request (HTTP {resp.status_code}): {resp.text[:300]}"
                 )
         except (requests.ConnectionError, requests.Timeout) as exc:
             reason = type(exc).__name__
