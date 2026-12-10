@@ -22,6 +22,7 @@ with Athena, and shows them in a Power BI dashboard.
 | Load | `etl/load.py [--source afad]` | Uploads raw files to `s3://<bucket>/raw/` |
 | Transform | `etl/transform.py [--source afad]` | Raw → partitioned Parquet in `curated/` |
 | Query | `sql/*.sql` | Athena tables and views, run in order |
+| Dashboard | `dashboard/`, `docs/dashboard.md` | Power BI over the Athena views (Import mode); build guide and DAX measures |
 
 Configuration: copy `.env.example` to `.env` and fill in. AWS credentials come
 from `aws configure` and are never committed.
