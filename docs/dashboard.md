@@ -20,6 +20,13 @@ This covers all 7 dashboard items in CLAUDE.md.
 
 ### Design decisions (worth explaining in the report)
 
+- **Date columns are split off in the Athena view.** `event_date` (UTC date),
+  `event_month` (first day of the month) and `event_hour_local` (hour in
+  Türkiye's time zone) are computed from `event_time_utc` in SQL. A full
+  timestamp is almost unique per row (about 428,000 values), which Power BI's
+  column store compresses poorly; a date has about 9,800 values. Doing it in SQL
+  keeps the logic in the repository instead of inside the binary .pbix file.
+
 - **Import mode, not DirectQuery.** The data is small (about 438,000 rows). With
   Import, Power BI queries Athena once per refresh, which scans about 35 MB and
   costs about $0.0002. Every click is then instant and free. With DirectQuery,
@@ -92,15 +99,20 @@ established version that the Power BI connector documentation is written for.)
 4. In the Navigator, open **AwsDataCatalog > quakes** and tick **turkey_events**
    and **event_matches**. Choose **Transform Data** (not Load).
 5. In the Power Query Editor:
-   - **turkey_events:** check that `event_time_utc` is Date/Time and
-     `magnitude`, `depth_km`, `latitude`, `longitude` are decimal numbers.
-     Then **Add Column > Custom Column**, name `event_month`, formula
-     `#date([year], [month], 1)`, and set its type to **Date**. This gives
-     the time-series chart one point per month.
+   - **turkey_events:** check the types: `event_time_utc` Date/Time;
+     `event_date` and `event_month` Date; `event_hour_local`, `year`, `month`
+     whole numbers; `magnitude`, `depth_km`, `latitude`, `longitude` decimal
+     numbers. The date columns come from the Athena view (see
+     `sql/04_create_turkey_events_view.sql`), so nothing needs to be added here.
    - **event_matches:** **Add Column > Custom Column**, name `type_pair`, formula
      `[usgs_magnitude_type] & " vs " & [afad_magnitude_type]`, type **Text**.
-6. **Home > Close & Apply.** The first load takes about a minute.
-7. In **Model view**, leave the two tables unrelated. They are used on different pages.
+6. **Home > Close & Apply.** The first load takes a few minutes.
+7. **File > Options and settings > Options > Current File > Data Load**: untick
+   **Auto date/time**. The view already provides `event_date` and
+   `event_month`; with this option on, Power BI would also build a hidden date
+   table for every date column, which makes the file bigger and turns date axes
+   into Year/Quarter/Month/Day hierarchies.
+8. In **Model view**, leave the two tables unrelated. They are used on different pages.
 
 ## Step 5: measures
 
@@ -120,11 +132,11 @@ the four charts on the right.
 
 | # | Visual | Settings |
 |---|--------|----------|
-| Slicer | **Slicer** on `event_time_utc` | Style: Between (date range) |
+| Slicer | **Slicer** on `event_date` | Style: Between (date range) |
 | Slicer | **Slicer** on `magnitude` | Style: Between (slider) |
 | Slicer | **Slicer** on `source` | Style: Tile; Selection: **Single select** on; select **AFAD** before saving |
 | 7 | **Card** × 3 | `Total Events`; `Strongest Event`; `Average Magnitude` |
-| 1 | **Azure Maps** | Latitude: `latitude`; Longitude: `longitude`; Size: `magnitude` (set to **Maximum**); Tooltips: `place`, `event_time_utc`, `depth_km`. Filters pane, *Filters on this visual*: `magnitude` **is greater than or equal to 3.5**. Title "Earthquakes M3.5+" |
+| 1 | **Azure Maps** | Latitude: `latitude`; Longitude: `longitude`; Size: `magnitude` (set to **Maximum**); Tooltips: `place`, `event_time_utc`, `depth_km`, `magnitude`. Filters pane, *Filters on this visual*: `magnitude` **is greater than or equal to 3.5**. Title "Earthquakes M3.5+" |
 | 2 | **Line chart** | X-axis: `event_month`; Y-axis: `Total Events`. Title "Events per month" |
 | 3 | **Clustered column chart** | In the Data pane, right-click `magnitude`, **New group**, Bin size **0.5**. X-axis: `magnitude (bins)`; Y-axis: `Total Events`. Title "Magnitude distribution" |
 | 4 | **Scatter chart** | X-axis: `magnitude` (**Don't summarize**); Y-axis: `depth_km` (**Don't summarize**); Values: `event_id`. Visual filter: magnitude ≥ 3.5. Format: Y-axis **Invert range** on, so depth goes down. Title "Depth vs magnitude (M3.5+)" |
@@ -157,6 +169,15 @@ earthquakes that USGS's global network doesn't. That's a good point for the repo
 The log scale is needed because AFAD records about 45 times more events than
 USGS. On a normal scale the USGS line would look flat at zero.
 
+**Optional: events by hour of day (detection bias).** A **Clustered column
+chart** with X-axis `event_hour_local` and Y-axis `Total Events`, source AFAD,
+with a page-level filter or small multiples for magnitude below 2 vs 3 and above.
+Earthquakes do not follow the clock, but detection does. In the AFAD data, events
+below M2 are recorded about 30% more often at night (00-05 local) than during the
+day (10-17), because there is less traffic and industrial noise. M3+ events are
+spread evenly. There is also a spike at 12:00 local time for small events only,
+most likely quarry blasts at midday that were classified as earthquakes.
+
 Points of agreement are on the diagonal (same magnitude from both agencies).
 Expected: moment magnitudes (`mwr vs mw` -0.07, `mww vs mw` +0.04) agree
 best, and duration magnitudes differ more (`md vs md` +0.16).
@@ -177,6 +198,7 @@ best, and duration magnitudes differ more (`md vs md` +0.16).
 
 | Problem | Fix |
 |---------|-----|
+| `aws s3 ls` fails with `SSL validation failed ... CERTIFICATE_VERIFY_FAILED`, and Power BI shows the `S3ClientError` network error | The network inspects HTTPS traffic to S3 and presents its own certificate (seen on the author's usual network; on a phone hotspot everything worked). Load or refresh the data on another network. Never turn off certificate checks (`--no-verify-ssl`): that would expose the AWS credentials. |
 | DSN **Test** fails with AccessDenied | Add the missing action named in the message to `quakes-dev` (usually `athena:GetQueryResultsStream`). |
 | DSN **Test** fails with a profile error | Check the profile name in `%USERPROFILE%\.aws\credentials` (it is `[default]` unless you used `--profile`). |
 | Power BI: `[AmazonAthena][S3ClientError] ... Encountered network error when sending http request` | The connection works, but the driver's default result fetcher downloads results directly from S3, and that request fails on this computer. Make the driver fetch results through the Athena API instead: in `regedit`, open `HKEY_LOCAL_MACHINE\SOFTWARE\ODBC\ODBC.INI\quakes-athena`, add a **String Value** named `ResultFetcher` with value `GetQueryResults`, then restart Power BI Desktop. (Slower for big loads, about 1,000 rows per request, and no extra cost: Athena bills data scanned, not API calls. `GetQueryResultsStream` is faster but needs outbound port 444 and `athena:GetQueryResultsStream`.) Don't save the DSN from the ODBC dialog afterwards, because saving can drop parameters the dialog has no field for; if you do, check the value is still there. |
