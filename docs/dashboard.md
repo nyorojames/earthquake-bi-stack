@@ -157,8 +157,11 @@ The two magnitude distributions look very different. AFAD's median is M1.7
 and USGS's is M3.7, because AFAD's dense local network records many small
 earthquakes that USGS's global network doesn't. That's a good point for the report.
 
-`place` is each agency's own description, unchanged ("14 km NNE of Gökçeada,
-Turkey"); use it in tooltips. `region` is the cleaned label for grouping. For
+`place` is each agency's own description ("14 km NNE of Gökçeada, Turkey");
+use it in tooltips. USGS writes "?" for ı, ğ and ş ("Ku?adas?"); the transform
+puts the letters back where AFAD's place names give the spelling ("Kuşadası").
+That covers 1,366 of 1,783 such USGS rows; the rest (Erciş, İçmeler, towns in
+Iran or Greece) keep USGS's "?". `region` is the cleaned label for grouping. For
 USGS it comes from the nearest AFAD event within 25 km, because USGS gives no
 province (see `etl/transform.py`). So the 2023 mainshock is "Kahramanmaraş" in
 AFAD but "Gaziantep" in USGS: USGS places the epicentre about 6 km further

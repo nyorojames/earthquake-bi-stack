@@ -24,6 +24,10 @@ Unified schema (the same for both sources):
              USGS has no province, so a USGS event takes the province of the
              nearest AFAD event within 25 km. Run `--source afad` first.
 
+    USGS writes "?" for letters such as ı, ğ, ş in its place names
+    ("Do?an?ehir"). Where AFAD's place names contain exactly one name that
+    fits, it is put back ("Doğanşehir"); other names keep their "?".
+
 Design choices:
 - Parquet instead of CSV/JSON: it is columnar and compressed, so Athena reads
   only the columns a query needs and scans far fewer bytes (Athena bills per
@@ -49,6 +53,7 @@ import io
 import json
 import logging
 import os
+import re
 import sys
 
 import boto3
@@ -92,6 +97,7 @@ AFAD_NAMES_EN = {
     "Kıbrıs": "Cyprus",
 }
 
+TURKISH_LETTERS_LOST = "ıİğĞşŞ"  # letters USGS replaces with "?" (ç, ö, ü survive)
 MAX_REGION_KM = 25.0      # USGS event -> province of the nearest AFAD event within this distance
 EARTH_RADIUS_KM = 6371.0
 
@@ -142,6 +148,37 @@ def regions_from_nearest_afad(df: pd.DataFrame, afad: pd.DataFrame) -> pd.Series
         nearest = dist.argmin()
         found.append(names[lo + nearest] if dist[nearest] <= MAX_REGION_KM else None)
     return pd.Series(found, index=df.index, dtype="object")
+
+
+def place_name_lookup(afad_places: pd.Series) -> dict:
+    """Map each AFAD place name, spelled the way USGS would write it, to its real spelling.
+
+    "Doğanşehir (Malatya)" gives "Do?an?ehir" -> "Doğanşehir", and the same for
+    every run of one to three words ("Marmara Ereğlisi"). A spelling that fits
+    two different names is left out, so a repair never has to guess.
+    """
+    lost = str.maketrans({c: "?" for c in TURKISH_LETTERS_LOST})
+    candidates = {}
+    for text in afad_places.dropna().unique():
+        words = re.findall(r"[^\W\d_]+", text)
+        for n in (1, 2, 3):
+            for i in range(len(words) - n + 1):
+                name = " ".join(words[i:i + n])
+                as_usgs = name.translate(lost)
+                if "?" in as_usgs:
+                    candidates.setdefault(as_usgs, set()).add(name)
+    return {as_usgs: names.pop() for as_usgs, names in candidates.items() if len(names) == 1}
+
+
+def repair_place(place: pd.Series, lookup: dict) -> pd.Series:
+    """Put back the letters USGS lost in the town name: "9 km WSW of Do?an?ehir, Turkey"."""
+    def fix(text):
+        if not isinstance(text, str) or "?" not in text:
+            return text
+        match = re.match(r"^(\d+(?:\.\d+)?\s*km\s+[NSEW]{1,3}\s+of\s+)?(.+?)(,[^,]*)?$", text)
+        prefix, name, country = match.group(1) or "", match.group(2), match.group(3) or ""
+        return prefix + lookup.get(name, name) + country
+    return place.map(fix)
 
 
 def clean_month(df: pd.DataFrame, year: int, month: int) -> pd.DataFrame:
@@ -302,16 +339,16 @@ def to_parquet_bytes(df: pd.DataFrame) -> bytes:
     return buf.getvalue()
 
 
-def load_afad_regions(s3, bucket: str) -> pd.DataFrame:
-    """Latitude, longitude and region of every curated AFAD event, sorted by latitude."""
+def load_afad_reference(s3, bucket: str) -> pd.DataFrame:
+    """Latitude, longitude, region and place of every curated AFAD event, sorted by latitude."""
     parts = []
     paginator = s3.get_paginator("list_objects_v2")
     for page in paginator.paginate(Bucket=bucket, Prefix="curated/afad_events/"):
         for obj in page.get("Contents", []):
             body = s3.get_object(Bucket=bucket, Key=obj["Key"])["Body"].read()
-            parts.append(pd.read_parquet(io.BytesIO(body), columns=["latitude", "longitude", "region"]))
+            parts.append(pd.read_parquet(io.BytesIO(body), columns=["latitude", "longitude", "region", "place"]))
     if not parts:
-        return pd.DataFrame(columns=["latitude", "longitude", "region"])
+        return pd.DataFrame(columns=["latitude", "longitude", "region", "place"])
     return pd.concat(parts, ignore_index=True).sort_values("latitude", ignore_index=True)
 
 
@@ -360,12 +397,13 @@ def main() -> int:
         if not raw_files:
             log.error("No raw files in s3://%s/raw/usgs/. Run etl/load.py first.", bucket)
             return 1
-        afad = load_afad_regions(s3, bucket)
+        afad = load_afad_reference(s3, bucket)
         if afad.empty:
-            log.warning("No curated AFAD data: USGS regions will be countries only. "
-                        "Run `transform.py --source afad` first, then this again.")
+            log.warning("No curated AFAD data: USGS regions will be countries only and place names "
+                        "keep their '?'. Run `transform.py --source afad` first, then this again.")
         else:
-            log.info("Looking up USGS regions among %d AFAD events", len(afad))
+            log.info("Looking up USGS regions and place names among %d AFAD events", len(afad))
+        names = place_name_lookup(afad["place"])
         for filename in sorted(raw_files):
             year, month = int(filename[7:11]), int(filename[12:14])  # events_YYYY-MM.csv
             if not (args.start <= (year, month) <= args.end):
@@ -374,6 +412,7 @@ def main() -> int:
                 df = transform_usgs(read(raw_files[filename][2]), year, month)
                 if not afad.empty and not df.empty:
                     df["region"] = regions_from_nearest_afad(df, afad).fillna(df["region"])
+                    df["place"] = repair_place(df["place"], names)
                 write_month(year, month, df)
             except Exception as exc:  # one bad month should not stop the run
                 log.error("%d-%02d: FAILED: %s", year, month, exc)
