@@ -140,7 +140,7 @@ the four charts on the right.
 | 2 | **Line chart** | X-axis: `event_month`; Y-axis: `Total Events`. Title "Events per month" |
 | 3 | **Clustered column chart** | In the Data pane, right-click `magnitude`, **New group**, Bin size **0.5**. X-axis: `magnitude (bins)`; Y-axis: `Total Events`. Title "Magnitude distribution" |
 | 4 | **Scatter chart** | X-axis: `magnitude` (**Don't summarize**); Y-axis: `depth_km` (**Don't summarize**); Values: `event_id`. Visual filter: magnitude ≥ 3.5. Format: Y-axis **Invert range** on, so depth goes down. Title "Depth vs magnitude (M3.5+)" |
-| 5 | **Clustered bar chart** | Y-axis: `region`; X-axis: `Total Events`. Visual filter on `region`: **Top N**, Show items **Top 10**, By value `Total Events`. Title "Top 10 regions" (AFAD: provinces; USGS: nearest town) |
+| 5 | **Clustered bar chart** | Y-axis: `region`; X-axis: `Total Events`. Visual filter on `region`: **Top N**, Show items **Top 10**, By value `Total Events`. Title "Top 10 regions". Both sources use the same labels: Turkish province, else country or sea in English |
 
 If **Azure Maps** isn't in the Visualizations pane, update Power BI Desktop.
 As a fallback, use the classic **Map** visual with the same fields. Its point
@@ -151,11 +151,20 @@ limit is lower, so raise the visual filter to magnitude ≥ 4.
 | Source | Total Events | Strongest Event | Average Magnitude | Top region |
 |--------|-------------:|-----------------|------------------:|------------|
 | AFAD | about 428,600 | 7.7 · Kahramanmaraş · 2023-02-06 | 1.88 | Muğla |
-| USGS | 9,580 | 7.8 · Pazarcik earthquake, ... · 2023-02-06 | 3.75 | Seferihisar, Turkey |
+| USGS | 9,580 | 7.8 · Gaziantep · 2023-02-06 | 3.75 | Muğla |
 
 The two magnitude distributions look very different. AFAD's median is M1.7
 and USGS's is M3.7, because AFAD's dense local network records many small
 earthquakes that USGS's global network doesn't. That's a good point for the report.
+
+`place` is each agency's own description, unchanged ("14 km NNE of Gökçeada,
+Turkey"); use it in tooltips. `region` is the cleaned label for grouping. For
+USGS it comes from the nearest AFAD event within 25 km, because USGS gives no
+province (see `etl/transform.py`). So the 2023 mainshock is "Kahramanmaraş" in
+AFAD but "Gaziantep" in USGS: USGS places the epicentre about 6 km further
+south, just across the provincial border. Many events USGS labels
+"Greece" show as Muğla or İzmir, because AFAD assigns offshore and nearby-island
+events to the nearest Turkish province.
 
 ## Step 7: page 2, "USGS vs AFAD"
 

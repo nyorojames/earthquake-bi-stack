@@ -35,6 +35,10 @@ ORDER BY n DESC;
 -- 5. Top AFAD regions (provinces): expect Muğla, Balıkesir, Malatya, İzmir, Kahramanmaraş
 SELECT region, COUNT(*) AS events FROM quakes.afad_events GROUP BY region ORDER BY events DESC LIMIT 10;
 
+-- 5b. Top USGS regions: provinces now too (taken from the nearest AFAD event).
+--     Expect Muğla, İzmir, Çanakkale, Antalya, Aegean Sea
+SELECT region, COUNT(*) AS events FROM quakes.usgs_events GROUP BY region ORDER BY events DESC LIMIT 10;
+
 -- 6. Derived date columns in turkey_events. Expect for the Pazarcık mainshock
 --    (01:17 UTC): event_date 2023-02-06, event_month 2023-02-01,
 --    event_hour_local 4 (Türkiye is UTC+3).
