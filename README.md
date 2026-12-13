@@ -110,6 +110,12 @@ s3://earthquakes-bi-james/
 └── athena-results/
 ```
 
+![S3 raw folder](docs/screenshots/console_s3_raw.png)
+*Raw layer: the first USGS upload, 324 monthly CSV files in `raw/usgs/ingest_date=2026-12-05/`.*
+
+![S3 curated partitions](docs/screenshots/console_s3_partitions.png)
+*Curated layer: one `year=` folder per year under `curated/usgs_events/`, each holding `month=` folders.*
+
 The Python scripts run on a local computer. That is enough for a catalog that
 changes once a day. Section 12 describes how the same scripts would run inside
 AWS.
@@ -131,16 +137,14 @@ The Athena workgroup `quakes-wg` has two settings that control cost:
 
 **Region:** `eu-north-1` (Stockholm). All resources are in this one region.
 
-> **Screenshots to add** (AWS console, save under `docs/screenshots/`):
-> - `console_s3_bucket.png`: the bucket with the `raw/`, `curated/` and `athena-results/` prefixes
-> - `console_s3_block_public.png`: the bucket's Permissions tab, "Block all public access: On"
-> - `console_s3_partitions.png`: `curated/afad_events/year=2023/` showing the month folders
-> - `console_glue_tables.png`: Glue Data Catalog, database `quakes` with its tables
-> - `console_athena_query.png`: an Athena query result showing "Data scanned"
-> - `console_athena_workgroup.png`: workgroup `quakes-wg` with the 1 GB limit
-> - `console_iam_user.png`: IAM user `quakes-dev` and its permissions (no secrets visible)
-> - `console_budget.png`: the budget alert
-> - `console_billing.png`: Billing, cost by service for the project period
+<!-- TODO: screenshots still to add (AWS console, save under docs/screenshots/):
+- console_s3_bucket.png: the bucket's top level with the raw/, curated/ and athena-results/ prefixes
+- console_athena_tables.png: Athena query editor, database quakes, showing both tables and both views
+- console_athena_workgroup.png: the workgroup's settings with the per-query data limit
+- console_iam_user.png: IAM user quakes-dev and its permissions (no access keys visible)
+- console_budget.png: the budget alert
+- console_billing.png: Billing, cost by service for the project period
+-->
 
 ## 4. Data sources
 
@@ -251,6 +255,10 @@ Partition columns `year` and `month` come from the folder names.
 | AFAD's CSV puts longitude before latitude | Reading the export | Columns mapped by name, never by position |
 | AFAD's CSV starts with a byte-order mark and uses Windows line endings | Reading the export | Read as `utf-8-sig` |
 
+![Athena check showing magnitude 0](docs/screenshots/console_athena_check_magnitude_zero.png)
+*USGS check 1, run before the fix: the minimum magnitude is 0.0, which led to
+finding the 122 placeholder values. After the fix, check 5a returns no rows.*
+
 **Harmonising `region`.** AFAD assigns every event to a Turkish province, and
 for events at sea or abroad to the nearest province, a sea or a country. USGS
 has no province. So a USGS event takes the region of the **nearest AFAD event
@@ -296,6 +304,11 @@ transform from raw.
 - **Less data scanned.** A query with `WHERE year = 2023 AND month = 2` reads
   only that one folder. USGS check 4 scanned **7.3 KB** with the filter
   instead of 151 KB.
+
+  ![Partition pruning](docs/screenshots/console_athena_partition_pruning.png)
+  *USGS check 4: the ten strongest earthquakes of February 2023, 7.29 KB scanned.
+  This run was before the region cleanup, so `region` still shows USGS's own
+  text, including the `?` problem ("Nurda??, Turkey" for Nurdağı).*
 - **Idempotent re-runs.** A month is the unit of rewriting: the transform
   replaces exactly one file per month, so re-running never creates duplicates.
 - **Partition projection.** Athena works out the folder names from rules in
@@ -319,6 +332,9 @@ All SQL is in `sql/`, numbered in the order to run it.
 "External table" means Athena stores only the definition. Dropping a table
 deletes no data.
 
+![Creating the external table](docs/screenshots/console_athena_create_table.png)
+*Creating `usgs_events`. DDL scans no data ("Data scanned: -") and is free.*
+
 **`turkey_events`** adds three date columns for the dashboard:
 - `event_date`: the UTC date.
 - `event_month`: the first day of the month.
@@ -336,8 +352,9 @@ as well turns it into an equality join that Athena can split up day by day. The
 cost is that pairs on opposite sides of midnight (about 0.1%) are missed.
 Result: **5,528 matched earthquakes**.
 
-> Screenshot: `console_athena_query.png` (section 3) shows one of these queries
-> with its run time and data scanned.
+![Athena query statistics](docs/screenshots/console_athena_query_stats.png)
+*Query statistics for USGS check 1: 9,580 input rows, 168 KB read, about one
+second in total, of which a third is planning before any data is read.*
 
 ## 7. The dashboard
 
@@ -508,8 +525,17 @@ limit would stop any query from scanning more than that by accident.
 
 ## 10. Security
 
-- **Private bucket.** Block Public Access is on for the bucket. No object is
-  public, and Power BI reads through Athena with IAM credentials.
+- **Private bucket.** Block Public Access is on for the bucket, with all four
+  settings. No object is public, and Power BI reads through Athena with IAM
+  credentials.
+
+  ![Block public access](docs/screenshots/console_s3_block_public.png)
+
+- **Encryption at rest.** Every object is encrypted with S3-managed keys
+  (SSE-S3), the bucket default.
+
+  ![Default encryption](docs/screenshots/console_s3_encryption.png)
+
 - **No root account use.** All work is done as IAM user `quakes-dev`.
 - **No secrets in the repository.** Credentials live in the local AWS profile
   (`aws configure`). `.gitignore` excludes `.env`, `*.pem`, `.aws/` and local
