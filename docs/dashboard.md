@@ -142,7 +142,7 @@ the four charts on the right.
 | 1 | **Azure Maps** | Location: leave empty (it is for place names that Bing looks up; the coordinates are exact). Latitude: `latitude`; Longitude: `longitude`; Size: `magnitude` (set to **Maximum**); Tooltips: `place`, `event_time_utc`, `depth_km`, `magnitude`. Filters pane, *Filters on this visual*: `magnitude` **is greater than or equal to 3.5**. Title "Earthquakes M3.5+" |
 | 2 | **Line chart** | X-axis: `event_month`; Y-axis: `Total Events`. Title "Events per month" |
 | 3 | **Clustered column chart** | In the Data pane, right-click `magnitude`, **New group**, Bin size **0.5**. X-axis: `magnitude (bins)`; Y-axis: `Total Events`. Title "Magnitude distribution" |
-| 4 | **Scatter chart** | X-axis: `magnitude` (**Don't summarize**); Y-axis: `depth_km` (**Don't summarize**); Values: `event_id`. Visual filter: magnitude ≥ 3.5. Format: Y-axis **Invert range** on, so depth goes down. Title "Depth vs magnitude (M3.5+)" |
+| 4 | **Scatter chart** | Add the visual filter **first**: magnitude ≥ 3.5 (without it, Power BI tries to draw 428,600 points and stalls). Then Values: `event_id` (one point per earthquake); X-axis: `magnitude` (**Average**); Y-axis: `depth_km` (**Average**). Each event_id is one row, so the average is the event's own value. Format: Y-axis **Invert range** on, so depth goes down. Title "Depth vs magnitude (M3.5+)" |
 | 5 | **Clustered bar chart** | Y-axis: `region`; X-axis: `Total Events`. Visual filter on `region`: **Top N**, Show items **Top 10**, By value `Total Events`. Title "Top 10 regions". Both sources use the same labels: Turkish province, else country or sea in English |
 
 If **Azure Maps** isn't in the Visualizations pane, update Power BI Desktop.
@@ -177,7 +177,7 @@ events to the nearest Turkish province.
 | # | Visual | Settings |
 |---|--------|----------|
 | 7 | **Card** × 2 | `Matched Events` (expect 5,528); `Average Difference` (expect 0.13) |
-| 6 | **Scatter chart** (`event_matches`) | X-axis: `afad_magnitude`; Y-axis: `usgs_magnitude` (both **Don't summarize**); Values: `usgs_event_id`; Legend: `afad_magnitude_type`. Analytics pane: **Trend line** on. Title "Same earthquake, two agencies" |
+| 6 | **Scatter chart** (`event_matches`) | Values: `usgs_event_id`; X-axis: `afad_magnitude`; Y-axis: `usgs_magnitude` (both **Average**, which is the pair's own value); Legend: `afad_magnitude_type`. Analytics pane: **Trend line** on. Title "Same earthquake, two agencies" |
 | 6 | **Clustered bar chart** (`event_matches`) | Y-axis: `type_pair`; X-axis: `Average Difference`. Visual filter: `Matched Events` **is greater than or equal to 20**. Sort by `Average Difference`. Title "USGS minus AFAD, by magnitude type" |
 | extra | **Line chart** (`turkey_events`) | X-axis: `year`; Y-axis: `Total Events`; Legend: `source`. Format, Y-axis: **Scale type Log**. Title "Events per year by source (log scale)" |
 
