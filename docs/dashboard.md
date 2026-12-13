@@ -179,7 +179,7 @@ events to the nearest Turkish province.
 | 7 | **Card** × 2 | `Matched Events` (expect 5,528); `Average Difference` (expect 0.13) |
 | 6 | **Scatter chart** (`event_matches`) | Values: `usgs_event_id`; X-axis: `afad_magnitude`; Y-axis: `usgs_magnitude` (both **Average**, which is the pair's own value); Legend: `afad_magnitude_type`. Analytics pane: **Trend line** on. Title "Same earthquake, two agencies" |
 | 6 | **Clustered bar chart** (`event_matches`) | Y-axis: `type_pair`; X-axis: `Average Difference`. Visual filter: `Matched Events` **is greater than or equal to 20**. Sort by `Average Difference`. Title "USGS minus AFAD, by magnitude type" |
-| extra | **Line chart** (`turkey_events`) | X-axis: `year`; Y-axis: `Total Events`; Legend: `source`. Format, Y-axis: **Scale type Log**. Title "Events per year by source (log scale)" |
+| extra | **Line chart** (`turkey_events`) | X-axis: `year`; Y-axis: `Total Events`; Legend: `source`. Format, Y-axis: **Scale type Log**; X-axis: **Range** maximum 2026 (otherwise the axis runs on to 2030). Title "Events per year by source (log scale)" |
 
 The log scale is needed because AFAD records about 45 times more events than
 USGS. On a normal scale the USGS line would look flat at zero.
