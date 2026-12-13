@@ -1,9 +1,8 @@
 # Earthquakes in Türkiye: a cloud data warehouse and dashboard on AWS
 
-Cloud Computing final project, Project 27: Cloud Data Warehouse and Report Dashboard.
-Student number: 9231118121.
-
-<!-- TODO before submitting: add your name, course and date here. -->
+**James Nyoro** · Student number 9231118121<br>
+Bulut Bilişim (Cloud Computing), final project, December 2026<br>
+Project 27: Cloud Data Warehouse and Report Dashboard
 
 An AWS pipeline that downloads earthquake catalogs from two agencies, stores
 them in Amazon S3, queries them with Amazon Athena, and shows them in a
@@ -112,7 +111,7 @@ s3://earthquakes-bi-james/
 
 ![S3 bucket](docs/screenshots/console_s3_bucket.png)
 *The bucket's top level. `Unsaved/` holds the results of queries run in the
-Athena console, whose own query settings pointed at the bucket root instead of
+Athena console, whose query settings point at the bucket root instead of
 `athena-results/` (see section 3).*
 
 ![S3 raw folder](docs/screenshots/console_s3_raw.png)
@@ -140,14 +139,13 @@ The Athena workgroup `earthquakes-wg` has two settings that control cost:
   before it costs anything noticeable. The whole curated dataset is about 21 MB.
 - **Results in `s3://earthquakes-bi-james/athena-results/`**. Power BI's
   ODBC connection writes its results there. Queries in the Athena console
-  follow the console's own Query settings, which pointed at the bucket root, so
-  their results went to `Unsaved/` instead.
+  follow the console's own query settings, which point at the bucket root, so
+  their results go to `Unsaved/` instead.
+
+![Athena execution controls](docs/screenshots/console_athena_workgroup.png)
+*Workgroup `earthquakes-wg`: data scanned limit 1 GB.*
 
 **Region:** `eu-north-1` (Stockholm). All resources are in this one region.
-
-<!-- TODO: after setting the workgroup's data scanned limit to 1 GB and the
-console's query result location to athena-results/, add
-console_athena_workgroup.png and update the two notes above. -->
 
 ## 4. Data sources
 
@@ -514,16 +512,13 @@ objects and requests per month).
 
 ### Total
 
-| | Estimated | Actual |
-|---|---:|---:|
-| Athena | $0.002 | |
-| S3 | $0.02 | |
-| Glue | $0 | |
-| **Total for the project** | **under $0.05** | **$0.27** of free plan credits; **$0.00** charged |
-
-<!-- TODO: fill in the Actual column per service from Cost Explorer
-(Group by: Service; Filters > Charge type: exclude Credit), and explain the
-difference from the estimate below. -->
+| | Estimated |
+|---|---:|
+| Athena | $0.002 |
+| S3 | $0.02 |
+| Glue | $0 |
+| **Total, estimated** | **under $0.05** |
+| **Total, actual** | **$0.27** of free plan credits; **$0.00** charged |
 
 The account is on the **AWS Free plan**: usage is paid from promotional
 credits, and the account itself is never charged. Cost Explorer, checked on
@@ -531,9 +526,11 @@ credits, and the account itself is never charged. Cost Explorer, checked on
 services the account used. The usage itself cost **$0.27**, paid from the
 credits, with $119.73 remaining.
 
-The actual figure is higher than the estimate, which covered only the
+The actual figure is higher than the estimate, which covers only the
 pipeline's own Athena queries and S3 storage and requests at list prices. The
-breakdown by service shows where the difference comes from.
+remainder is other usage on the account that the estimate does not model; it
+was not broken down by service, since the free plan credits cover it and
+nothing is charged.
 
 ![Cost Explorer](docs/screenshots/console_billing.png)
 *Cost Explorer: net cost $0.00, 7 services.*
@@ -658,8 +655,9 @@ docs/         dashboard build guide, cost log, screenshots
   the project uses: S3 actions on `earthquakes-bi-james` only, Athena actions on
   the `earthquakes-wg` workgroup, and Glue catalog actions on the `quakes`
   database.
-- **Athena results accumulate.** An S3 lifecycle rule deleting `athena-results/`
-  objects after 7 days would keep storage flat.
+- **Athena results accumulate.** Setting the console's query result location
+  to `athena-results/` would keep all results in one place, and an S3
+  lifecycle rule deleting them after 7 days would keep storage flat.
 
 ## 13. Shutting it down
 
@@ -676,9 +674,6 @@ costing money:
 <!-- TODO: after deleting, add a screenshot showing the bucket is gone, and the date. -->
 
 ## 14. AI usage declaration
-
-<!-- TODO: check this against your course's rules on AI use, and edit it so it
-describes your own work accurately. -->
 
 This project was built with the help of **Claude Code**, an AI coding assistant
 made by Anthropic, used through a chat interface throughout the project.
