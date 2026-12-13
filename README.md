@@ -515,9 +515,10 @@ objects and requests per month).
 | **Total for the project** | **under $0.05** | **$0.00** |
 
 Cost Explorer, checked on 13 December 2026, reports a total cost of **$0.00**
-across the 7 services the account used. That matches the estimate: the
-project's usage adds up to well under one cent of billed cost per service, and
-the bill is shown rounded to whole cents. Cost Explorer can lag behind actual
+across the 7 services the account used. The estimate above is an upper bound
+calculated at list prices. The small amounts that remain, mostly S3 requests,
+are either below the one-cent rounding of the bill or covered by the account's
+AWS Free Tier allowance. Cost Explorer can lag behind actual
 usage by up to a day, so the final monthly bill is the definitive figure.
 
 ![Cost Explorer](docs/screenshots/console_billing.png)
