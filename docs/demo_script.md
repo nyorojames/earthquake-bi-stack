@@ -14,7 +14,7 @@ refresh Power BI.
 | 4:45–6:15 | Athena console: tables and views; run `SELECT source, COUNT(*) FROM quakes.turkey_events GROUP BY source;` and point at "Data scanned"; open the `event_matches` SQL | External tables with partition projection. The two views. Matching: same earthquake = within 60 s and 50 km; same-day join so Athena doesn't compare 4 billion pairs. Cost: $5 per TB, 10 MB minimum, so each query costs a fraction of a cent. 1 GB per-query limit in the workgroup |
 | 6:15–8:30 | Power BI: page 1, click AFAD/USGS, drag the date slicer to February 2023; then page 2 | KPIs, map, monthly series with the 2023 spike, magnitude distribution (AFAD sees many more small events), depth, top regions (Muğla steady; Balıkesir from the 2025 Sındırgı sequence). Page 2: USGS is on average 0.13 higher; moment magnitudes agree best. Import mode: one Athena scan per refresh, then every click is free |
 | 8:30–9:30 | README sections 9 and 10 | Cost: $0.27 of free plan credits, $0.00 charged. Security: private bucket, encryption, IAM user instead of root, no keys in the repository. What you would improve: a scoped IAM policy, scheduled Lambda runs |
-| 9:30–10:00 | | Wrap up. Say that all AWS resources will be deleted after the video |
+| 9:30–10:00 | | Wrap up. Nothing runs on its own, so the resources are kept at almost no cost, and everything can be rebuilt from the repository |
 
 **Likely interview questions** (answers are in the README):
 - Why Parquet and not CSV? (section 5)

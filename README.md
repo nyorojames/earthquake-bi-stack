@@ -24,7 +24,7 @@ Power BI dashboard.
 10. [Security](#10-security)
 11. [How to run it](#11-how-to-run-it)
 12. [Limitations and future work](#12-limitations-and-future-work)
-13. [Shutting it down](#13-shutting-it-down)
+13. [Keeping it running](#13-keeping-it-running)
 14. [AI usage declaration](#14-ai-usage-declaration)
 
 ---
@@ -659,19 +659,37 @@ docs/         dashboard build guide, cost log, screenshots
   to `athena-results/` would keep all results in one place, and an S3
   lifecycle rule deleting them after 7 days would keep storage flat.
 
-## 13. Shutting it down
+## 13. Keeping it running
 
-After the demo video, all AWS resources are deleted so that nothing keeps
-costing money:
+The AWS resources are kept after the project, so the pipeline can still be
+demonstrated and extended. Keeping them costs almost nothing:
 
-1. Athena: drop the views and tables (`DROP VIEW quakes.event_matches`, …,
-   `DROP DATABASE quakes`), then delete workgroup `earthquakes-wg`.
+- **Storage:** about 65 MB in S3 plus Athena results, about $0.002 a month.
+- **Nothing runs on its own.** There are no servers, schedules or crawlers.
+  Athena and the scripts cost money only when someone runs them.
+- **The guardrails stay on:** the zero-spend budget alert, the 1 GB per-query
+  limit, and the free plan, which cannot be charged beyond its credits.
+
+To reduce risk while the project is idle:
+
+- Deactivate the access keys of `quakes-dev` (IAM, Security credentials), and
+  reactivate them only when needed.
+- Clear out `athena-results/` and `Unsaved/` from time to time. They only hold
+  query results, which Athena can produce again.
+
+**To delete everything later**, in this order:
+
+1. Athena: drop the views and tables (`DROP VIEW quakes.event_matches`,
+   `DROP VIEW quakes.turkey_events`, `DROP TABLE quakes.afad_events`,
+   `DROP TABLE quakes.usgs_events`, `DROP DATABASE quakes`), then delete
+   workgroup `earthquakes-wg`.
 2. S3: empty bucket `earthquakes-bi-james`, then delete it.
-3. IAM: deactivate and delete the access keys of `quakes-dev`, then delete the user.
-4. Keep the budget alert until the final bill has arrived, then delete it.
+3. IAM: delete the access keys of `quakes-dev`, then the user.
+4. Budgets: delete the budget once the last bill has arrived.
 5. Windows: delete the `quakes-athena` DSN and the local AWS profile.
 
-<!-- TODO: after deleting, add a screenshot showing the bucket is gone, and the date. -->
+Everything can be rebuilt from this repository: the scripts download the data
+again, and `sql/` recreates the tables and views.
 
 ## 14. AI usage declaration
 
