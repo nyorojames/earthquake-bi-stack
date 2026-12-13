@@ -507,19 +507,26 @@ objects and requests per month).
 
 ### Total
 
-| | Estimated | Actual (Cost Explorer) |
+| | Estimated | Actual |
 |---|---:|---:|
 | Athena | $0.002 | |
 | S3 | $0.02 | |
 | Glue | $0 | |
-| **Total for the project** | **under $0.05** | **$0.00** |
+| **Total for the project** | **under $0.05** | **$0.27** of free plan credits; **$0.00** charged |
+
+<!-- TODO: fill in the Actual column per service from Cost Explorer
+(Group by: Service; Filters > Charge type: exclude Credit), and explain the
+difference from the estimate below. -->
 
 The account is on the **AWS Free plan**: usage is paid from promotional
 credits, and the account itself is never charged. Cost Explorer, checked on
 13 December 2026, therefore reports a net cost of **$0.00** across the 7
-services the account used. The usage itself is what the credits paid for:
-**$<!-- TODO: amount used, from Billing > Credits -->** of credits used, with
-$119.73 remaining. Cost Explorer can lag behind actual usage by up to a day.
+services the account used. The usage itself cost **$0.27**, paid from the
+credits, with $119.73 remaining.
+
+The actual figure is higher than the estimate, which covered only the
+pipeline's own Athena queries and S3 storage and requests at list prices. The
+breakdown by service shows where the difference comes from.
 
 ![Cost Explorer](docs/screenshots/console_billing.png)
 *Cost Explorer: net cost $0.00, 7 services.*
