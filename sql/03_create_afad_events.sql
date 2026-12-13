@@ -1,5 +1,5 @@
 -- External table over the curated AFAD Parquet files (same schema as usgs_events).
--- Run in the Athena console with workgroup quakes-wg.
+-- Run in the Athena console with workgroup earthquakes-wg.
 --
 -- "External" means Athena only stores the table definition. The data stays in
 -- S3, and dropping the table does not delete any files.

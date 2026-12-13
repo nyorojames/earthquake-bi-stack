@@ -48,6 +48,7 @@ ranked AS (
   WHERE km_apart <= 50
 )
 SELECT usgs_event_id, afad_event_id, usgs_time_utc, afad_time_utc,
+       CAST(usgs_time_utc AS date) AS event_date,
        usgs_magnitude, afad_magnitude, usgs_magnitude - afad_magnitude AS magnitude_difference,
        usgs_magnitude_type, afad_magnitude_type, usgs_depth_km, afad_depth_km,
        region, latitude, longitude, seconds_apart, km_apart

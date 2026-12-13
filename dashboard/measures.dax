@@ -1,0 +1,40 @@
+// DAX measures for the earthquake dashboard.
+// In Power BI Desktop: select the table in the Data pane, then Home > New measure,
+// and paste one measure at a time (name = text before the "=").
+
+// ---------- Table turkey_events (page 1: Overview) ----------
+
+// Number of earthquake records. Use the Source slicer to pick ONE source:
+// USGS and AFAD record many of the same earthquakes, so adding them
+// together would count those earthquakes twice.
+Total Events = COUNTROWS ( turkey_events )
+
+// Average magnitude. Events without a magnitude (null) are ignored.
+Average Magnitude = AVERAGE ( turkey_events[magnitude] )
+
+Max Magnitude = MAX ( turkey_events[magnitude] )
+
+// Text for the "strongest event" card, e.g. "7.7 · Kahramanmaraş · 2023-02-06".
+// If two events share the top magnitude, the earliest one is shown.
+Strongest Event =
+VAR MaxMag = MAX ( turkey_events[magnitude] )
+VAR Strongest =
+    TOPN (
+        1,
+        FILTER ( turkey_events, turkey_events[magnitude] = MaxMag ),
+        turkey_events[event_time_utc], ASC
+    )
+RETURN
+    MAXX (
+        Strongest,
+        FORMAT ( turkey_events[magnitude], "0.0" ) & " · "
+            & turkey_events[region] & " · "
+            & FORMAT ( turkey_events[event_time_utc], "yyyy-mm-dd" )
+    )
+
+// ---------- Table event_matches (page 2: USGS vs AFAD) ----------
+
+Matched Events = COUNTROWS ( event_matches )
+
+// Positive = USGS reports a higher magnitude than AFAD for the same earthquake.
+Average Difference = AVERAGE ( event_matches[magnitude_difference] )

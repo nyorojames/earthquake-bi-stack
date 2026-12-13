@@ -39,6 +39,16 @@ Where to find the numbers: under the query result in the Athena console
 | 2026-12-07 | B5: top 10 matches | 1.828 s | 14.39 MB | 14.39 MB | 0.00007 | Pazarcık 7.8/7.7, Elbistan 7.5/7.6, Samos-İzmir 7.0/6.6 |
 | 2026-12-07 | B6: difference by magnitude type | 2.559 s | 10.42 MB | 10.42 MB | 0.00005 | md/md +0.16 (2,524 pairs), mwr/mw -0.07 |
 | 2026-12-07 | B7: top AFAD provinces | 843 ms | 469.80 KB | 10 MB | 0.00005 | Muğla, Balıkesir, Malatya, İzmir, Kahramanmaraş. Reads only the region column |
+| 2026-12-11 | Re-create views turkey_events (date columns), event_matches | | | | 0 | DDL is free. After re-running both transforms (region and place cleanup) |
+| 2026-12-11 | Re-run B1: AFAD totals | 840 ms | 3.50 MB | 10 MB | 0.00005 | Unchanged: 433,609 events, M0.3-7.7 |
+| 2026-12-11 | Re-run B2: AFAD duplicate ids | 985 ms | 2.46 MB | 10 MB | 0.00005 | 0 rows |
+| 2026-12-11 | Re-run B3: turkey_events per source | 1.49 s | 14.81 MB | 14.81 MB | 0.00007 | Unchanged: USGS 9,580, AFAD 428,637 |
+| 2026-12-11 | Re-run B4: event_matches count | 2.481 s | 10.35 MB | 10.35 MB | 0.00005 | Unchanged: 5,528, +0.133. Same scan although the view gained event_date |
+| 2026-12-11 | Re-run B5: top 10 matches | 1.663 s | 14.39 MB | 14.39 MB | 0.00007 | Unchanged |
+| 2026-12-11 | Re-run B6: difference by magnitude type | 1.921 s | 10.42 MB | 10.42 MB | 0.00005 | Unchanged |
+| 2026-12-11 | Check 5: top AFAD regions | 748 ms | 469.84 KB | 10 MB | 0.00005 | Unchanged order; non-province labels now in English |
+| 2026-12-11 | Check 5b: top USGS regions | 758 ms | 56.49 KB | 10 MB | 0.00005 | Now provinces: Muğla 2,273, İzmir 1,409, Çanakkale 575, Antalya 434, Aegean Sea 337 |
+| 2026-12-11 | Check 6: date columns, Feb 2023 M7.5+ | 657 ms | 453.58 KB | 10 MB | 0.00005 | event_hour_local 4 and 13 (UTC+3), event_month 2023-02-01 |
 |      |       |          |              |           |            |       |
 
 ## Other costs

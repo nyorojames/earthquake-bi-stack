@@ -69,7 +69,7 @@ Never modify `raw/`. Transforms must be re-runnable from raw.
 ## AWS config (already created)
 - Region: eu-north-1
 - S3 bucket: earthquakes-bi-james (private, public access blocked; prefixes raw/, curated/, athena-results/)
-- Athena workgroup: quakes-wg (1 GB per-query scan limit, results in athena-results/)
+- Athena workgroup: earthquakes-wg (1 GB per-query scan limit, results in athena-results/)
 - Glue/Athena database: quakes
 - Credentials: IAM user quakes-dev, configured locally via `aws configure`. Never commit keys.
 - Read config from environment variables: AWS_REGION, S3_BUCKET, ATHENA_WORKGROUP, ATHENA_DATABASE.
