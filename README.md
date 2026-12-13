@@ -143,7 +143,6 @@ The Athena workgroup `earthquakes-wg` has two settings that control cost:
 - console_athena_workgroup.png: the workgroup's settings with the per-query data limit
 - console_iam_user.png: IAM user quakes-dev and its permissions (no access keys visible)
 - console_budget.png: the budget alert
-- console_billing.png: Billing, cost by service for the project period
 -->
 
 ## 4. Data sources
@@ -508,15 +507,21 @@ objects and requests per month).
 
 ### Total
 
-| | Estimated | Actual (from Billing) |
+| | Estimated | Actual (Cost Explorer) |
 |---|---:|---:|
-| Athena | $0.002 | <!-- TODO --> |
-| S3 | $0.02 | <!-- TODO --> |
-| Glue | $0 | <!-- TODO --> |
-| **Total for the project** | **under $0.05** | <!-- TODO --> |
+| Athena | $0.002 | |
+| S3 | $0.02 | |
+| Glue | $0 | |
+| **Total for the project** | **under $0.05** | **$0.00** |
 
-<!-- TODO: fill in the Actual column from Billing > Bills or Cost Explorer
-(filter by service, eu-north-1), and add the screenshot console_billing.png. -->
+Cost Explorer, checked on 13 December 2026, reports a total cost of **$0.00**
+across the 7 services the account used. That matches the estimate: the
+project's usage adds up to well under one cent of billed cost per service, and
+the bill is shown rounded to whole cents. Cost Explorer can lag behind actual
+usage by up to a day, so the final monthly bill is the definitive figure.
+
+![Cost Explorer](docs/screenshots/console_billing.png)
+*Cost Explorer: total cost $0.00, 7 services.*
 
 **At larger scale.** The same design stays cheap because cost follows data
 scanned, not data stored. If the catalog were 1,000 times larger (20 GB of
