@@ -124,6 +124,9 @@ separator; `Average Magnitude` and `Average Difference` with 2 decimals;
 
 Then select the `latitude` and `longitude` columns of `turkey_events` and, under
 **Column tools > Data category**, set them to **Latitude** and **Longitude**.
+For both, also set **Column tools > Summarization** to **Don't summarize**.
+Otherwise Power BI averages them, and the map shows a single dot in the
+middle of Türkiye instead of one dot per earthquake.
 
 ## Step 6: page 1, "Overview" (`turkey_events`)
 
@@ -136,7 +139,7 @@ the four charts on the right.
 | Slicer | **Slicer** on `magnitude` | Style: Between (slider) |
 | Slicer | **Slicer** on `source` | Style: Tile; Selection: **Single select** on; select **AFAD** before saving |
 | 7 | **Card** × 3 | `Total Events`; `Strongest Event`; `Average Magnitude` |
-| 1 | **Azure Maps** | Latitude: `latitude`; Longitude: `longitude`; Size: `magnitude` (set to **Maximum**); Tooltips: `place`, `event_time_utc`, `depth_km`, `magnitude`. Filters pane, *Filters on this visual*: `magnitude` **is greater than or equal to 3.5**. Title "Earthquakes M3.5+" |
+| 1 | **Azure Maps** | Location: leave empty (it is for place names that Bing looks up; the coordinates are exact). Latitude: `latitude`; Longitude: `longitude`; Size: `magnitude` (set to **Maximum**); Tooltips: `place`, `event_time_utc`, `depth_km`, `magnitude`. Filters pane, *Filters on this visual*: `magnitude` **is greater than or equal to 3.5**. Title "Earthquakes M3.5+" |
 | 2 | **Line chart** | X-axis: `event_month`; Y-axis: `Total Events`. Title "Events per month" |
 | 3 | **Clustered column chart** | In the Data pane, right-click `magnitude`, **New group**, Bin size **0.5**. X-axis: `magnitude (bins)`; Y-axis: `Total Events`. Title "Magnitude distribution" |
 | 4 | **Scatter chart** | X-axis: `magnitude` (**Don't summarize**); Y-axis: `depth_km` (**Don't summarize**); Values: `event_id`. Visual filter: magnitude ≥ 3.5. Format: Y-axis **Invert range** on, so depth goes down. Title "Depth vs magnitude (M3.5+)" |
