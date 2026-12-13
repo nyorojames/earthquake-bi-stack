@@ -514,15 +514,18 @@ objects and requests per month).
 | Glue | $0 | |
 | **Total for the project** | **under $0.05** | **$0.00** |
 
-Cost Explorer, checked on 13 December 2026, reports a total cost of **$0.00**
-across the 7 services the account used. The estimate above is an upper bound
-calculated at list prices. The small amounts that remain, mostly S3 requests,
-are either below the one-cent rounding of the bill or covered by the account's
-AWS Free Tier allowance. Cost Explorer can lag behind actual
-usage by up to a day, so the final monthly bill is the definitive figure.
+The account is on the **AWS Free plan**: usage is paid from promotional
+credits, and the account itself is never charged. Cost Explorer, checked on
+13 December 2026, therefore reports a net cost of **$0.00** across the 7
+services the account used. The usage itself is what the credits paid for:
+**$<!-- TODO: amount used, from Billing > Credits -->** of credits used, with
+$119.73 remaining. Cost Explorer can lag behind actual usage by up to a day.
 
 ![Cost Explorer](docs/screenshots/console_billing.png)
-*Cost Explorer: total cost $0.00, 7 services.*
+*Cost Explorer: net cost $0.00, 7 services.*
+
+![Free plan](docs/screenshots/console_free_plan.png)
+*Free plan: usage is covered by credits, $119.73 remaining.*
 
 **At larger scale.** The same design stays cheap because cost follows data
 scanned, not data stored. If the catalog were 1,000 times larger (20 GB of
@@ -550,7 +553,9 @@ limit would stop any query from scanning more than that by accident.
   one network intercepted HTTPS traffic to S3 (certificate errors). The fix was
   to use another network, not to turn off certificate checks, which would have
   exposed the credentials.
-- **Cost guardrails.** Budget alert, plus the workgroup's 1 GB per-query limit.
+- **Cost guardrails.** The account is on the AWS Free plan, so it cannot be
+  charged beyond its credits. On top of that: a budget alert, and the
+  workgroup's 1 GB per-query limit.
 
 ## 11. How to run it
 
