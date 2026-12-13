@@ -110,6 +110,11 @@ s3://earthquakes-bi-james/
 └── athena-results/
 ```
 
+![S3 bucket](docs/screenshots/console_s3_bucket.png)
+*The bucket's top level. `Unsaved/` holds the results of queries run in the
+Athena console, whose own query settings pointed at the bucket root instead of
+`athena-results/` (see section 3).*
+
 ![S3 raw folder](docs/screenshots/console_s3_raw.png)
 *Raw layer: the first USGS upload, 324 monthly CSV files in `raw/usgs/ingest_date=2026-12-05/`.*
 
@@ -127,23 +132,22 @@ AWS.
 | **Amazon S3** | Stores raw downloads, curated Parquet and Athena results in one private bucket, `earthquakes-bi-james` | Cheap, durable object storage. Athena reads directly from it, so no database server is needed |
 | **AWS Glue Data Catalog** | Holds the table definitions (database `quakes`, tables `usgs_events` and `afad_events`, two views) | Athena's metadata store. Only schemas are stored; the data stays in S3 |
 | **Amazon Athena** | Runs SQL over the Parquet files in S3; serves the views Power BI reads | Serverless: no cluster to start, stop or pay for while idle. Billed only per byte scanned |
-| **AWS IAM** | User `quakes-dev` with programmatic access only, used for all work; no root access keys | Least privilege: the scripts and Power BI only get the permissions they need |
-| **AWS Budgets** | Sends an email alert if spending passes a set amount | Protection against mistakes such as an accidental huge query |
+| **AWS IAM** | User `quakes-dev`, used for all work instead of the root account. Permissions: the AWS managed policies `AmazonAthenaFullAccess`, `AmazonS3FullAccess` and `AWSGlueConsoleFullAccess` | Keeps the root account out of daily use. The managed policies are broader than the project needs (section 12) |
+| **AWS Budgets** | "My Zero-Spend Budget": emails an alert as soon as any spending appears | Early warning of mistakes such as an accidental huge query |
 
 The Athena workgroup `earthquakes-wg` has two settings that control cost:
 - A **1 GB per-query scan limit**. A query that would scan more is cancelled
   before it costs anything noticeable. The whole curated dataset is about 21 MB.
-- **Results in `s3://earthquakes-bi-james/athena-results/`**.
+- **Results in `s3://earthquakes-bi-james/athena-results/`**. Power BI's
+  ODBC connection writes its results there. Queries in the Athena console
+  follow the console's own Query settings, which pointed at the bucket root, so
+  their results went to `Unsaved/` instead.
 
 **Region:** `eu-north-1` (Stockholm). All resources are in this one region.
 
-<!-- TODO: screenshots still to add (AWS console, save under docs/screenshots/):
-- console_s3_bucket.png: the bucket's top level with the raw/, curated/ and athena-results/ prefixes
-- console_athena_tables.png: Athena query editor, database quakes, showing both tables and both views
-- console_athena_workgroup.png: the workgroup's settings with the per-query data limit
-- console_iam_user.png: IAM user quakes-dev and its permissions (no access keys visible)
-- console_budget.png: the budget alert
--->
+<!-- TODO: after setting the workgroup's data scanned limit to 1 GB and the
+console's query result location to athena-results/, add
+console_athena_workgroup.png and update the two notes above. -->
 
 ## 4. Data sources
 
@@ -330,6 +334,9 @@ All SQL is in `sql/`, numbered in the order to run it.
 
 "External table" means Athena stores only the definition. Dropping a table
 deletes no data.
+
+![Athena tables and views](docs/screenshots/console_athena_tables.png)
+*Database `quakes` in the Athena console: the two partitioned tables and the two views.*
 
 ![Creating the external table](docs/screenshots/console_athena_create_table.png)
 *Creating `usgs_events`. DDL scans no data ("Data scanned: -") and is free.*
@@ -552,7 +559,12 @@ limit would stop any query from scanning more than that by accident.
 
   ![Default encryption](docs/screenshots/console_s3_encryption.png)
 
-- **No root account use.** All work is done as IAM user `quakes-dev`.
+- **No root account use.** All work is done as IAM user `quakes-dev`. Its
+  permissions come from three AWS managed "full access" policies. That was
+  quick to set up, but `AmazonS3FullAccess` covers every bucket in the account,
+  not just this one. Section 12 describes the tighter alternative.
+
+  ![IAM user](docs/screenshots/console_iam_user.png)
 - **No secrets in the repository.** Credentials live in the local AWS profile
   (`aws configure`). `.gitignore` excludes `.env`, `*.pem`, `.aws/` and local
   data. The ODBC DSN uses the IAM profile, so the Power BI file contains no keys.
@@ -561,8 +573,10 @@ limit would stop any query from scanning more than that by accident.
   to use another network, not to turn off certificate checks, which would have
   exposed the credentials.
 - **Cost guardrails.** The account is on the AWS Free plan, so it cannot be
-  charged beyond its credits. On top of that: a budget alert, and the
-  workgroup's 1 GB per-query limit.
+  charged beyond its credits. On top of that: a zero-spend budget that emails
+  as soon as any spending appears, and the workgroup's 1 GB per-query limit.
+
+  ![Budget](docs/screenshots/console_budget.png)
 
 ## 11. How to run it
 
@@ -640,6 +654,10 @@ docs/         dashboard build guide, cost log, screenshots
   smaller than ideal for Parquet. Partitioning USGS by year only would be more
   efficient at this size. The current layout keeps both sources identical and
   easy to explain.
+- **Broad IAM permissions.** A custom policy would limit `quakes-dev` to what
+  the project uses: S3 actions on `earthquakes-bi-james` only, Athena actions on
+  the `earthquakes-wg` workgroup, and Glue catalog actions on the `quakes`
+  database.
 - **Athena results accumulate.** An S3 lifecycle rule deleting `athena-results/`
   objects after 7 days would keep storage flat.
 
