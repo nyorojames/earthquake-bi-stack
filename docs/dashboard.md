@@ -80,7 +80,7 @@ established version that the Power BI connector documentation is written for.)
    | Region | `eu-north-1` |
    | Catalog | `AwsDataCatalog` |
    | Database | `quakes` |
-   | Workgroup | `quakes-wg` |
+   | Workgroup | `earthquakes-wg` |
    | S3 Output Location | `s3://earthquakes-bi-james/athena-results/` |
 
 5. Choose **Authentication Options**:

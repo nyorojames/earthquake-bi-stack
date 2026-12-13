@@ -75,7 +75,7 @@ flowchart LR
         RAW[("S3 raw/<br/>files as downloaded")]
         CUR[("S3 curated/<br/>Parquet, year=/month=")]
         GLUE["Glue Data Catalog<br/>database quakes"]
-        ATH["Athena<br/>workgroup quakes-wg"]
+        ATH["Athena<br/>workgroup earthquakes-wg"]
         RES[("S3 athena-results/")]
     end
 
@@ -130,7 +130,7 @@ AWS.
 | **AWS IAM** | User `quakes-dev` with programmatic access only, used for all work; no root access keys | Least privilege: the scripts and Power BI only get the permissions they need |
 | **AWS Budgets** | Sends an email alert if spending passes a set amount | Protection against mistakes such as an accidental huge query |
 
-The Athena workgroup `quakes-wg` has two settings that control cost:
+The Athena workgroup `earthquakes-wg` has two settings that control cost:
 - A **1 GB per-query scan limit**. A query that would scan more is cancelled
   before it costs anything noticeable. The whole curated dataset is about 21 MB.
 - **Results in `s3://earthquakes-bi-james/athena-results/`**.
@@ -590,7 +590,7 @@ python etl/transform.py --source afad
 ```bash
 python etl/transform.py
 ```
-Then run `sql/01` to `sql/06` in the Athena console (workgroup `quakes-wg`),
+Then run `sql/01` to `sql/06` in the Athena console (workgroup `earthquakes-wg`),
 and build or refresh the dashboard as described in `docs/dashboard.md`.
 
 **Repository layout**
@@ -631,7 +631,7 @@ After the demo video, all AWS resources are deleted so that nothing keeps
 costing money:
 
 1. Athena: drop the views and tables (`DROP VIEW quakes.event_matches`, …,
-   `DROP DATABASE quakes`), then delete workgroup `quakes-wg`.
+   `DROP DATABASE quakes`), then delete workgroup `earthquakes-wg`.
 2. S3: empty bucket `earthquakes-bi-james`, then delete it.
 3. IAM: deactivate and delete the access keys of `quakes-dev`, then delete the user.
 4. Keep the budget alert until the final bill has arrived, then delete it.
