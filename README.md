@@ -1,5 +1,7 @@
 # Earthquakes in Türkiye: a cloud data warehouse and dashboard on AWS
 
+[![tests](https://github.com/nyorojames/earthquake-bi-stack/actions/workflows/ci.yml/badge.svg)](https://github.com/nyorojames/earthquake-bi-stack/actions/workflows/ci.yml)
+
 **James Nyoro** · Student number 9231118121<br>
 Bulut Bilişim (Cloud Computing), final project, December 2026<br>
 Project 27: Cloud Data Warehouse and Report Dashboard
@@ -622,10 +624,30 @@ python etl/transform.py
 Then run `sql/01` to `sql/06` in the Athena console (workgroup `earthquakes-wg`),
 and build or refresh the dashboard as described in `docs/dashboard.md`.
 
+**Tests**
+
+```bash
+python -m pip install -r requirements-dev.txt
+```
+```bash
+python -m pytest
+```
+
+The tests need no AWS account and no internet: S3 is replaced by
+[moto](https://github.com/getmoto/moto), an in-memory fake, and the API calls
+by fake responses. They check the rules the pipeline depends on: retries and
+the 20,000-event split, which files are uploaded and that `raw/` is never
+overwritten, the cleaning rules (duplicates, placeholders, UTC, AFAD's column
+order), the region and place-name lookups, and an end-to-end run
+(`load.py` → `transform.py` on fake S3) that is repeated to show that a second
+run changes nothing. GitHub Actions runs them on every push
+(`.github/workflows/ci.yml`).
+
 **Repository layout**
 
 ```
 etl/          extract, load and transform scripts
+tests/        pytest tests (run by GitHub Actions on every push)
 sql/          Athena tables, views and check queries, in run order
 dashboard/    Power BI file and DAX measures
 docs/         dashboard build guide, cost log, screenshots
