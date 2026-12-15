@@ -1,5 +1,6 @@
-# Runs the tests on GitHub's servers for every push and pull request.
-# No AWS account is used: S3 is faked with moto, so no secrets are needed.
+# Runs on GitHub's servers for every push and pull request.
+# No AWS account is used (S3 is faked with moto, Terraform is only
+# validated, never planned), so no secrets are needed.
 name: tests
 
 on:
@@ -28,3 +29,24 @@ jobs:
 
       - name: Run tests
         run: python -m pytest -v
+
+  terraform:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "~1.17"
+
+      - name: Check formatting
+        run: terraform fmt -check -recursive
+
+      - name: Download the AWS provider (no state, no AWS login)
+        run: terraform init -backend=false -input=false
+
+      - name: Validate
+        run: terraform validate

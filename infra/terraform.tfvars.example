@@ -1,0 +1,3 @@
+# Copy to terraform.tfvars and fill in. terraform.tfvars is not committed.
+aws_profile        = "terraform-admin"
+budget_alert_email = "you@example.com"

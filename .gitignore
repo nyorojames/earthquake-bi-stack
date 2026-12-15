@@ -11,3 +11,11 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+
+# Terraform: state can contain account details; tfvars holds the alert email
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+terraform.tfvars
+crash.log
