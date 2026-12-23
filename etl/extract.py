@@ -54,7 +54,7 @@ log = logging.getLogger("extract")
 # ---------------------------------------------------------------------------
 
 def get_with_retry(url: str, params: dict) -> requests.Response:
-    """GET a URL, retrying temporary failures with exponential backoff (2, 4, 8, ... s)."""
+    """GET a URL, retrying temporary failures with exponential backoff (2, 4, 8, 16 s)."""
     for attempt in range(1, MAX_RETRIES + 1):
         try:
             resp = requests.get(url, params=params, timeout=TIMEOUT_SECONDS)

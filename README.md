@@ -396,20 +396,21 @@ from scanning more than that by accident.
 
 Requirements: Python 3.11+, an AWS account with the bucket, Athena workgroup and
 Glue database from section 3, and AWS credentials from `aws configure`.
-Commands are for Windows (on macOS/Linux: `source .venv/bin/activate` and `cp`).
+Commands are for Windows PowerShell (on macOS/Linux: `source .venv/bin/activate` and `cp`).
 
 ```bash
 python -m venv .venv
 .venv\Scripts\activate
 python -m pip install -r requirements.txt
-copy .env.example .env                     # then fill in the values
+copy .env.example .env                     # the project's resource names
 
 python etl/extract.py                      # USGS, month by month
 python etl/load.py                         # upload new or changed files to raw/
 
 # AFAD: export the catalog as CSV from https://deprem.afad.gov.tr/
 # (UTC switch on, Türkiye filter, at most about 10 years per file)
-python etl/import_afad_export.py path\to\export.csv
+python etl/import_afad_export.py $env:USERPROFILE\Downloads\data.csv $env:USERPROFILE\Downloads\data_1.csv `
+    $env:USERPROFILE\Downloads\data_2.csv $env:USERPROFILE\Downloads\data_3.csv
 python etl/extract_afad.py                 # the last 14 days from the API
 python etl/load.py --source afad
 
