@@ -7,7 +7,7 @@ variable "region" {
 variable "aws_profile" {
   description = "Profile from `aws configure` that runs Terraform. It needs IAM and Budgets rights, which quakes-dev does not have."
   type        = string
-  default     = null
+  default     = "terraform-admin"
 }
 
 variable "bucket_name" {
@@ -35,6 +35,6 @@ variable "pipeline_user" {
 }
 
 variable "budget_alert_email" {
-  description = "Where the budget alert is sent. Set it in terraform.tfvars, which is not committed."
+  description = "Where the budget alert is sent. Terraform asks for it, so it is never stored in the repository."
   type        = string
 }

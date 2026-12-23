@@ -8,7 +8,7 @@ days), so the history was exported from the event catalog page
   - the CSV icon above the table
 
 Usage:
-    python etl/import_afad_export.py Downloads/data_1.csv Downloads/data_2.csv ...
+    python etl/import_afad_export.py Downloads/data.csv Downloads/data_1.csv Downloads/data_2.csv Downloads/data_3.csv
 
 Each file is checked (expected columns, readable day/month/year dates) and
 copied unchanged to:

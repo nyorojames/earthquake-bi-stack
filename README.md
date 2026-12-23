@@ -595,7 +595,7 @@ python -m pip install -r requirements.txt
 ```bash
 copy .env.example .env
 ```
-Edit `.env`, then:
+`.env.example` already holds the project's resource names, so the copy needs no edits. Then:
 
 ```bash
 python etl/extract.py
@@ -606,7 +606,8 @@ python etl/load.py
 AFAD: export the catalog as CSV from https://deprem.afad.gov.tr/ (UTC switch on,
 Türkiye filter, at most about 10 years per file), then:
 ```bash
-python etl/import_afad_export.py path\to\export.csv
+python etl/import_afad_export.py $env:USERPROFILE\Downloads\data.csv $env:USERPROFILE\Downloads\data_1.csv `
+    $env:USERPROFILE\Downloads\data_2.csv $env:USERPROFILE\Downloads\data_3.csv
 ```
 ```bash
 python etl/extract_afad.py

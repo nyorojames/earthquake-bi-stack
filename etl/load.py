@@ -85,13 +85,13 @@ def plan_usgs(s3, bucket: str, src: Path) -> list:
     """(local path, key) pairs to upload: months whose newest S3 copy differs from the local file."""
     already = latest_in_s3(s3, bucket, "usgs")
     ingest_date = dt.date.today().isoformat()
-    todo = []
+    to_upload = []
     for path in sorted(src.glob("events_*.csv")):
         previous = already.get(path.name)
         if previous and previous[1] == md5_of(path):
             continue
-        todo.append((path, f"raw/usgs/ingest_date={ingest_date}/{path.name}"))
-    return todo
+        to_upload.append((path, f"raw/usgs/ingest_date={ingest_date}/{path.name}"))
+    return to_upload
 
 
 def afad_local_files(src: Path) -> list:
@@ -101,16 +101,16 @@ def afad_local_files(src: Path) -> list:
 def plan_afad(s3, bucket: str, src: Path) -> list:
     """(local path, key) pairs to upload: snapshot files not yet in S3."""
     existing = {o["key"]: o["etag"] for o in raw_objects(s3, bucket, "afad")}
-    todo = []
+    to_upload = []
     for path in afad_local_files(src):
         key = f"raw/afad/{path.parent.name}/{path.name}"
         if key not in existing:
-            todo.append((path, key))
+            to_upload.append((path, key))
         elif existing[key] != md5_of(path):
             # Same day, different content (extract_afad.py was run twice that day).
             log.warning("%s is already in S3 with different content. raw/ is never "
                         "overwritten, so it is skipped. Run it again on another day.", key)
-    return todo
+    return to_upload
 
 
 def main() -> int:
@@ -137,9 +137,9 @@ def main() -> int:
         return 1
 
     s3 = boto3.client("s3", region_name=region)
-    todo = plan_usgs(s3, bucket, src) if args.source == "usgs" else plan_afad(s3, bucket, src)
+    to_upload = plan_usgs(s3, bucket, src) if args.source == "usgs" else plan_afad(s3, bucket, src)
 
-    for path, key in todo:
+    for path, key in to_upload:
         content_type = "application/json" if path.suffix == ".json" else "text/csv"
         if args.dry_run:
             log.info("would upload %s -> s3://%s/%s", path, bucket, key)
@@ -150,7 +150,7 @@ def main() -> int:
             s3.put_object(Bucket=bucket, Key=key, Body=path.read_bytes(), ContentType=content_type)
             log.info("uploaded %s -> s3://%s/%s", path, bucket, key)
 
-    stats = {"uploaded": len(todo), "unchanged": len(local_files) - len(todo)}
+    stats = {"uploaded": len(to_upload), "unchanged": len(local_files) - len(to_upload)}
     if args.dry_run:
         log.info("Dry run, nothing uploaded. Would upload %d, unchanged %d", stats["uploaded"], stats["unchanged"])
     else:

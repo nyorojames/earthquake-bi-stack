@@ -56,9 +56,9 @@ def test_plan_usgs_uploads_only_new_or_changed_months(s3, tmp_path):
     (tmp_path / "events_2023-02.csv").write_bytes(b"february, updated")   # changed
     (tmp_path / "events_2023-03.csv").write_bytes(b"march")               # new
 
-    todo = load.plan_usgs(s3, BUCKET, tmp_path)
+    to_upload = load.plan_usgs(s3, BUCKET, tmp_path)
 
-    assert [(p.name, key) for p, key in todo] == [
+    assert [(p.name, key) for p, key in to_upload] == [
         ("events_2023-02.csv", f"raw/usgs/ingest_date={TODAY}/events_2023-02.csv"),
         ("events_2023-03.csv", f"raw/usgs/ingest_date={TODAY}/events_2023-03.csv"),
     ]
@@ -73,7 +73,7 @@ def test_plan_afad_never_overwrites_a_file_in_raw(s3, tmp_path, caplog):
     put(s3, "raw/afad/ingest_date=2026-12-07/events_2026-11.json", b"[]")
     put(s3, "raw/afad/ingest_date=2026-12-07/events_2026-12.json", b"[0]")
 
-    todo = load.plan_afad(s3, BUCKET, tmp_path)
+    to_upload = load.plan_afad(s3, BUCKET, tmp_path)
 
-    assert [key for _, key in todo] == ["raw/afad/ingest_date=2026-12-07/export_2000-01-01_2009-12-31.csv"]
+    assert [key for _, key in to_upload] == ["raw/afad/ingest_date=2026-12-07/export_2000-01-01_2009-12-31.csv"]
     assert "different content" in caplog.text

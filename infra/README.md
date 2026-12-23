@@ -31,11 +31,9 @@ Terraform manages the infrastructure, the SQL files manage the schema.
    aws configure --profile terraform-admin
    ```
    Deactivate this key whenever you are not using Terraform.
-3. In this folder:
-   ```bash
-   copy terraform.tfvars.example terraform.tfvars
-   ```
-   and put your alert email in `terraform.tfvars` (it is not committed).
+3. `terraform plan` and `terraform apply` ask for `budget_alert_email`: type
+   the address the budget alert already goes to. It is never stored in the
+   repository.
 
 ## Plan (read-only)
 
