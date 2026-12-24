@@ -1,7 +1,6 @@
-# Project 27: Cloud Data Warehouse and Report Dashboard (Earthquakes)
+# Earthquakes in Türkiye: cloud data warehouse and dashboard
 
-Cloud computing final project. Student number: 9231118121.
-Goal: an AWS data pipeline that ingests earthquake data, stores it in S3, queries it with Athena, and shows it in a Power BI dashboard with at least 5 charts.
+Goal: an AWS data pipeline that ingests earthquake data, stores it in S3, queries it with Athena, and shows it in a Power BI dashboard.
 
 ## Architecture
 
@@ -46,7 +45,7 @@ Never modify `raw/`. Transforms must be re-runnable from raw.
 2. View `turkey_events`: UNION ALL of both, filtered to the Türkiye bbox.
 3. Optional view: match USGS and AFAD events within about 60 s and 50 km, to compare magnitudes.
 
-## Dashboard (Power BI), at least 5 charts
+## Dashboard (Power BI)
 
 1. Map of events sized by magnitude
 2. Events per month (time series)
@@ -62,9 +61,8 @@ Never modify `raw/`. Transforms must be re-runnable from raw.
 2. USGS ETL end to end (API → S3 raw → Parquet → Athena) before touching AFAD
 3. AFAD ETL and unified view
 4. Dashboard
-5. README report (5-10 pages: purpose, architecture, services, results, cost), architecture diagram, console screenshots, cost summary, AI usage declaration
-6. Demo video (8-10 min, own voice), then delete AWS resources
-7. Commit regularly. Commit history across the semester is graded.
+5. README write-up (purpose, architecture, services, results, cost), architecture diagram, console screenshots, cost summary, how AI was used
+6. Commit regularly, in small explained steps.
 
 ## AWS config (already created)
 - Region: eu-north-1
@@ -78,10 +76,6 @@ Never modify `raw/`. Transforms must be re-runnable from raw.
 ## Rules for this repo
 
 - NEVER commit AWS credentials, keys or .env files. Use `aws configure` or SSO. Keep a `.gitignore` for `.env`, `*.pem`, `__pycache__`, `data/`.
-- Keep a cost log as you go: query time, bytes scanned, cost per query (needed for the report).
-- Keep code simple and explainable. The student must explain it in the video and the Zoom interview (why Parquet, why partitioning, what happens if the ETL fails).
+- Keep a cost log as you go: query time, bytes scanned, cost per query (`docs/cost_log.md`).
+- Keep code simple and explainable: the owner must be able to explain every part (why Parquet, why partitioning, what happens if the ETL fails).
 - Suggested layout: `etl/` (extract.py, transform.py, load.py), `sql/` (DDL and views), `docs/` (diagram, screenshots), `README.md`.
-
-## Grading
-
-Code and repo 30%, working system and cloud usage 30%, report 20%, demo video and interview 20%.
