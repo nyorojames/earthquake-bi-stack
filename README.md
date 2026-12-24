@@ -7,7 +7,8 @@ Project 27: Cloud Data Warehouse and Report Dashboard
 An AWS pipeline that downloads earthquake catalogs from two agencies, stores
 them in Amazon S3, queries them with Amazon Athena, and shows them in a
 Power BI dashboard. This README is the project report; a PDF copy is in
-[`docs/report.pdf`](docs/report.pdf).
+[`docs/report.pdf`](docs/report.pdf). Türkçe rapor: [`RAPOR.md`](RAPOR.md)
+([`docs/rapor.pdf`](docs/rapor.pdf)).
 
 **Contents:**
 [1 Purpose](#1-purpose) ·
@@ -409,7 +410,8 @@ python etl/load.py                         # upload new or changed files to raw/
 
 # AFAD: export the catalog as CSV from https://deprem.afad.gov.tr/
 # (UTC switch on, Türkiye filter, at most about 10 years per file)
-python etl/import_afad_export.py $env:USERPROFILE\Downloads\data.csv $env:USERPROFILE\Downloads\data_1.csv `
+python etl/import_afad_export.py `
+    $env:USERPROFILE\Downloads\data.csv $env:USERPROFILE\Downloads\data_1.csv `
     $env:USERPROFILE\Downloads\data_2.csv $env:USERPROFILE\Downloads\data_3.csv
 python etl/extract_afad.py                 # the last 14 days from the API
 python etl/load.py --source afad
