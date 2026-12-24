@@ -1,7 +1,5 @@
 # Earthquakes in Türkiye: a cloud data warehouse and dashboard on AWS
 
-**James Nyoro** · December 2026
-
 An AWS pipeline that downloads earthquake catalogs from two agencies, stores
 them in Amazon S3, queries them with Amazon Athena, and shows them in a
 Power BI dashboard. This README is the full write-up; a PDF copy is in

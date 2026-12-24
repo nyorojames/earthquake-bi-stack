@@ -1,7 +1,5 @@
 # Türkiye Depremleri İçin AWS Üzerinde Bulut Tabanlı Veri Ambarı ve Raporlama Panosu
 
-**James Nyoro** · Aralık 2026
-
 Bu belge projenin Türkçe raporudur; İngilizce sürümü [`README.md`](README.md),
 PDF kopyası [`docs/rapor.pdf`](docs/rapor.pdf) dosyasındadır.
 
