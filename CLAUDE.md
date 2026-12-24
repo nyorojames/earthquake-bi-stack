@@ -73,7 +73,7 @@ Never modify `raw/`. Transforms must be re-runnable from raw.
 - Glue/Athena database: quakes
 - Credentials: IAM user quakes-dev, configured locally via `aws configure`. Never commit keys.
 - Read config from environment variables: AWS_REGION, S3_BUCKET, ATHENA_WORKGROUP, ATHENA_DATABASE.
-  Commit a `.env.example` with placeholders, and keep the real `.env` in .gitignore.
+  Commit a `.env.example` with the resource names (no credentials), and keep the real `.env` in .gitignore.
 
 ## Rules for this repo
 
