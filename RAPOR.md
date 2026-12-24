@@ -3,6 +3,8 @@
 Bu belge projenin Türkçe raporudur; İngilizce sürümü [`README.md`](README.md),
 PDF kopyası [`docs/rapor.pdf`](docs/rapor.pdf) dosyasındadır.
 
+**Tanıtım videosu (yaklaşık 10 dakika):** https://youtu.be/gjKrH351FrA
+
 **Özet.** Bu çalışmada, Türkiye ve yakın çevresinde meydana gelen depremlere
 ilişkin iki bağımsız kataloğu, ABD Jeoloji Araştırmaları Kurumu (USGS) ve Afet
 ve Acil Durum Yönetimi Başkanlığı (AFAD) kataloglarını, tek bir veri ambarında

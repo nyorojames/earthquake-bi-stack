@@ -6,6 +6,8 @@ Power BI dashboard. This README is the full write-up; a PDF copy is in
 [`docs/report.pdf`](docs/report.pdf). Türkçe rapor: [`RAPOR.md`](RAPOR.md)
 ([`docs/rapor.pdf`](docs/rapor.pdf)).
 
+**Demo video (Turkish, about 10 minutes):** https://youtu.be/gjKrH351FrA
+
 **Contents:**
 [1 Purpose](#1-purpose) ·
 [2 Architecture](#2-architecture) ·
