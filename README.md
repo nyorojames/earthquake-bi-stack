@@ -1,12 +1,10 @@
 # Earthquakes in Türkiye: a cloud data warehouse and dashboard on AWS
 
-**James Nyoro** · Student number 9231118121<br>
-Bulut Bilişim (Cloud Computing), final project, December 2026<br>
-Project 27: Cloud Data Warehouse and Report Dashboard
+**James Nyoro** · December 2026
 
 An AWS pipeline that downloads earthquake catalogs from two agencies, stores
 them in Amazon S3, queries them with Amazon Athena, and shows them in a
-Power BI dashboard. This README is the project report; a PDF copy is in
+Power BI dashboard. This README is the full write-up; a PDF copy is in
 [`docs/report.pdf`](docs/report.pdf). Türkçe rapor: [`RAPOR.md`](RAPOR.md)
 ([`docs/rapor.pdf`](docs/rapor.pdf)).
 
@@ -24,7 +22,7 @@ Power BI dashboard. This README is the project report; a PDF copy is in
 [11 Setup](#11-setup-and-how-to-run-it) ·
 [12 Limitations](#12-limitations-and-future-work) ·
 [13 Keeping it running](#13-keeping-it-running) ·
-[14 AI usage](#14-ai-usage-declaration) ·
+[14 AI usage](#14-how-ai-was-used) ·
 [Appendix A: console screenshots](#appendix-a-aws-console-screenshots) ·
 [Appendix B: spending summary](#appendix-b-spending-summary)
 
@@ -43,9 +41,8 @@ How did the February 2023 sequence change the picture? Which provinces record
 the most earthquakes? When both agencies record the same earthquake, do they
 agree on its magnitude?
 
-The requirements were: data ingested with Python, stored in S3, queried with
-Athena, and shown in a Power BI dashboard with at least five charts. The
-dashboard has eight charts and five KPI cards on two pages.
+The data is ingested with Python, stored in S3, queried with Athena and shown
+in a Power BI dashboard with eight charts and five KPI cards on two pages.
 
 ## 2. Architecture
 
@@ -107,7 +104,7 @@ is still over the limit.
 **AFAD.** AFAD publishes its catalog at `https://deprem.afad.gov.tr/`; its
 terms require the source to be credited wherever the data is shown, so the
 dashboard has a credit line on both pages.
-- The older endpoint in the project brief (`EventData/GetEventsByFilter`) now
+- The older, widely cited endpoint (`EventData/GetEventsByFilter`) now
   requires a logged-in browser session (HTTP 401), so it was not used.
 - The current public API (`servisnet.afad.gov.tr/.../apiv2/event/filter`) works,
   but only returns about the last 10 days.
@@ -266,22 +263,21 @@ with a System DSN `quakes-athena`, which authenticates with the IAM profile from
 
 ![Overview page](docs/screenshots/dashboard_overview.png)
 
-*Figure 2. Page 1, Overview (`turkey_events`): (1) bubble map of M3.5+
-earthquakes sized by magnitude, (2) events per month, (3) magnitude
-distribution in bins of 0.5, (4) depth against magnitude, M3.5+, (5) top 10
-regions, (7) KPI cards for total events, strongest event and average
-magnitude, and slicers for source, magnitude range and date range.*
+*Figure 2. Page 1, Overview (`turkey_events`): bubble map of M3.5+ earthquakes
+sized by magnitude, events per month, magnitude distribution in bins of 0.5,
+depth against magnitude (M3.5+), top 10 regions, KPI cards for total events,
+strongest event and average magnitude, and slicers for source, magnitude range
+and date range.*
 
 ![USGS vs AFAD page](docs/screenshots/dashboard_comparison.png)
 
-*Figure 3. Page 2, USGS vs AFAD (`event_matches`, `turkey_events`): (6) AFAD
+*Figure 3. Page 2, USGS vs AFAD (`event_matches`, `turkey_events`): AFAD
 magnitude against USGS magnitude for the same earthquake, coloured by AFAD
-magnitude type, with trend line; (6) average difference per pair of magnitude
-types; (7) KPI cards for matched events and average difference; and events per
+magnitude type, with trend line; average difference per pair of magnitude
+types; KPI cards for matched events and average difference; and events per
 year per source on a log scale.*
 
-The numbers refer to the dashboard items in the project brief; all seven are
-covered. Design decisions:
+Design decisions:
 
 - **Import mode, not DirectQuery.** Power BI loads the data once per refresh,
   which scans about 35 MB and costs about $0.0002; after that every click is
@@ -476,14 +472,14 @@ once the last bill has arrived; (5) on Windows, delete the `quakes-athena` DSN
 and the local AWS profile. Everything can be rebuilt from this repository: the
 scripts download the data again, and `sql/` recreates the tables and views.
 
-## 14. AI usage declaration
+## 14. How AI was used
 
 This project was built with the help of **Claude Code**, an AI coding assistant
 made by Anthropic, used through a chat interface throughout the project.
 
 **What the AI assistant did:** wrote first versions of the Python scripts, SQL
-files, DAX measures, documentation and the architecture diagram, following the
-project brief, and revised them on request. It tested the code on sample data
+files, DAX measures, documentation and the architecture diagram to my
+specification, and revised them on request. It tested the code on sample data
 and in a simulated S3 environment before I ran it; investigated the AFAD API
 (the old endpoint needs a login, the new one only serves about 10 days); helped
 diagnose errors, such as the Power BI connection failure caused by HTTPS
@@ -531,8 +527,8 @@ from the AWS Price List API, December 2026):
 
 | Queries | Count | Largest scan | Cost |
 |---------|------:|-------------:|-----:|
-| USGS checks (step 2) | 6 | 151 KB | $0.0003 |
-| AFAD and view checks (step 3) | 7 | 14.8 MB | $0.0004 |
+| USGS table checks | 6 | 151 KB | $0.0003 |
+| AFAD and view checks | 7 | 14.8 MB | $0.0004 |
 | Re-run checks after the cleanup | 9 | 14.8 MB | $0.0005 |
 | Power BI refreshes | about 5 | about 35 MB each | about $0.001 |
 | **Total** | | | **about $0.002** |

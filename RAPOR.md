@@ -1,8 +1,6 @@
 # Türkiye Depremleri İçin AWS Üzerinde Bulut Tabanlı Veri Ambarı ve Raporlama Panosu
 
-**James Nyoro** · Öğrenci numarası 9231118121<br>
-Bulut Bilişim dersi, dönem projesi, Aralık 2026<br>
-Proje 27: Bulut Veri Ambarı ve Rapor Panosu
+**James Nyoro** · Aralık 2026
 
 Bu belge projenin Türkçe raporudur; İngilizce sürümü [`README.md`](README.md),
 PDF kopyası [`docs/rapor.pdf`](docs/rapor.pdf) dosyasındadır.
@@ -38,10 +36,9 @@ gelmektedir ve odak derinlikleri nedir? Şubat 2023 deprem dizisi genel tabloyu
 nasıl değiştirmiştir? En fazla deprem kaydedilen iller hangileridir? İki kurum
 aynı depremi kaydettiğinde, büyüklük değerlerinde uzlaşmakta mıdır?
 
-Proje gereksinimleri; verilerin Python ile alınması, S3'te saklanması, Athena
-ile sorgulanması ve en az beş grafik içeren bir Power BI panosunda
-sunulmasıdır. Geliştirilen pano, iki sayfada sekiz grafik ve beş KPI kartı
-içermektedir.
+Veriler Python ile alınmakta, S3'te saklanmakta, Athena ile sorgulanmakta ve
+iki sayfada sekiz grafik ile beş KPI kartı içeren bir Power BI panosunda
+sunulmaktadır.
 
 ## 2. Sistem mimarisi
 
@@ -108,7 +105,7 @@ indirilmekte; sınırı aşan bir ay ise iki yarıya bölünmektedir.
 yayımlamaktadır. Kullanım koşulları, verinin gösterildiği her yerde kaynak
 belirtilmesini gerektirdiğinden panonun her iki sayfasında kaynak satırı yer
 almaktadır.
-- Proje tanımında belirtilen eski uç nokta (`EventData/GetEventsByFilter`)
+- Sıkça başvurulan eski uç nokta (`EventData/GetEventsByFilter`)
   artık oturum açılmış bir tarayıcı oturumu gerektirmektedir (HTTP 401); bu
   nedenle kullanılmamıştır.
 - Güncel genel API (`servisnet.afad.gov.tr/.../apiv2/event/filter`)
@@ -287,23 +284,22 @@ hazırlanmıştır.
 
 ![Genel bakış sayfası](docs/screenshots/dashboard_overview.png)
 
-*Şekil 2. Sayfa 1, Genel Bakış (`turkey_events`): (1) M3,5+ depremlerin
-büyüklüğe göre boyutlandırıldığı kabarcık harita, (2) aylık olay sayısı, (3) 0,5
-genişliğinde sınıflarla büyüklük dağılımı, (4) M3,5+ depremler için derinlik ve
-büyüklük ilişkisi, (5) en çok olay kaydedilen 10 bölge, (7) toplam olay, en
-güçlü deprem ve ortalama büyüklük KPI kartları; kaynak, büyüklük aralığı ve
-tarih aralığı dilimleyicileri.*
+*Şekil 2. Sayfa 1, Genel Bakış (`turkey_events`): M3,5+ depremlerin büyüklüğe
+göre boyutlandırıldığı kabarcık harita, aylık olay sayısı, 0,5 genişliğinde
+sınıflarla büyüklük dağılımı, M3,5+ depremler için derinlik ve büyüklük
+ilişkisi, en çok olay kaydedilen 10 bölge, toplam olay, en güçlü deprem ve
+ortalama büyüklük KPI kartları; kaynak, büyüklük aralığı ve tarih aralığı
+dilimleyicileri.*
 
 ![USGS ve AFAD karşılaştırma sayfası](docs/screenshots/dashboard_comparison.png)
 
 *Şekil 3. Sayfa 2, USGS ve AFAD karşılaştırması (`event_matches`,
-`turkey_events`): (6) aynı deprem için AFAD büyüklüğüne karşı USGS büyüklüğü,
-AFAD büyüklük türüne göre renklendirilmiş ve eğilim çizgili; (6) büyüklük türü
-çiftlerine göre ortalama fark; (7) eşleşen olay sayısı ve ortalama fark KPI
+`turkey_events`): aynı deprem için AFAD büyüklüğüne karşı USGS büyüklüğü, AFAD
+büyüklük türüne göre renklendirilmiş ve eğilim çizgili; büyüklük türü
+çiftlerine göre ortalama fark; eşleşen olay sayısı ve ortalama fark KPI
 kartları; kaynaklara göre yıllık olay sayısı (logaritmik ölçek).*
 
-Numaralar, proje tanımındaki pano öğelerine karşılık gelmektedir; yedi öğenin
-tamamı karşılanmıştır. Tasarım kararları:
+Tasarım kararları:
 
 - **DirectQuery yerine Import modu.** Power BI veriyi her yenilemede bir kez
   yükler; bu işlem yaklaşık 35 MB tarar ve yaklaşık 0,0002 $ tutar. Sonrasındaki
@@ -517,12 +513,12 @@ kullanıcının kendisi silinir; (4) son fatura geldikten sonra bütçe silinir;
 tamamı, verileri yeniden indiren betikler ve `sql/` dosyalarıyla bu depodan
 yeniden kurulabilir.
 
-## 14. Yapay zekâ kullanım beyanı
+## 14. Yapay zekâ kullanımı
 
 Bu proje, Anthropic'in geliştirdiği yapay zekâ kodlama asistanı **Claude Code**
 yardımıyla, proje boyunca bir sohbet arayüzü üzerinden gerçekleştirilmiştir.
 
-**Yapay zekâ asistanının katkıları:** Proje tanımına uygun olarak Python
+**Yapay zekâ asistanının katkıları:** Belirlediğim gereksinimlere uygun olarak Python
 betiklerinin, SQL dosyalarının, DAX ölçülerinin, belgelerin ve mimari diyagramın
 ilk sürümlerini yazmış ve talep üzerine revize etmiştir. Kodu, benim
 çalıştırmamdan önce örnek veriler ve benzetimli bir S3 ortamıyla test etmiştir.
@@ -538,11 +534,8 @@ denetledim. AFAD dışa aktarımlarını indirdim ve veri kapsamını belirledim
 Çıktılardaki sorunları tespit ederek düzeltilmelerini istedim (büyüklüğü 0 olan
 yer tutucu değerler, tutarsız `region` etiketleri, yer adlarındaki `?`
 karakterleri). Power BI panosunu oluşturdum. Kodu ve raporu gözden geçirdim; her
-bölümünü açıklayabilirim.
-
-Rapordaki tüm veriler, sayılar ve ekran görüntüleri kendi AWS hesabımdaki
-çalıştırmalardan elde edilmiştir; geliştirme sürecinin tamamı deponun commit
-geçmişindedir.
+bölümünü açıklayabilirim. Rapordaki tüm veriler, sayılar ve ekran görüntüleri
+kendi AWS hesabımdaki çalıştırmalardan elde edilmiştir.
 
 ## Ek A: AWS konsol ekran görüntüleri
 
@@ -570,8 +563,8 @@ dosyasındadır; fiyatlar AWS Price List API'sinden, Aralık 2026):
 
 | Sorgular | Adet | En büyük tarama | Maliyet |
 |----------|-----:|----------------:|--------:|
-| USGS denetimleri (2. adım) | 6 | 151 KB | 0,0003 $ |
-| AFAD ve görünüm denetimleri (3. adım) | 7 | 14,8 MB | 0,0004 $ |
+| USGS tablo denetimleri | 6 | 151 KB | 0,0003 $ |
+| AFAD ve görünüm denetimleri | 7 | 14,8 MB | 0,0004 $ |
 | Temizlik sonrası yeniden denetimler | 9 | 14,8 MB | 0,0005 $ |
 | Power BI yenilemeleri | yaklaşık 5 | her biri yaklaşık 35 MB | yaklaşık 0,001 $ |
 | **Toplam** | | | **yaklaşık 0,002 $** |
